@@ -4,9 +4,9 @@ import wx
 import eos.db
 import gui.mainFrame
 from gui import globalEvents as GE
-from gui.fitCommands.calc.cargo.add import CalcAddCargoCommand
-from gui.fitCommands.calc.cargo.remove import CalcRemoveCargoCommand
-from gui.fitCommands.helpers import CargoInfo, InternalCommandHistory
+from service.fitOps.calc.cargo.add import CalcAddCargoCommand
+from service.fitOps.calc.cargo.remove import CalcRemoveCargoCommand
+from service.fitOps import CargoInfo, InternalCommandHistory
 from service.fit import Fit
 
 

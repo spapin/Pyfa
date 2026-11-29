@@ -3,9 +3,9 @@ import wx
 import eos.db
 import gui.mainFrame
 from gui import globalEvents as GE
-from gui.fitCommands.calc.drone.localChangeAmount import CalcChangeLocalDroneAmountCommand
-from gui.fitCommands.calc.drone.localRemove import CalcRemoveLocalDroneCommand
-from gui.fitCommands.helpers import InternalCommandHistory
+from service.fitOps.calc.drone.localChangeAmount import CalcChangeLocalDroneAmountCommand
+from service.fitOps.calc.drone.localRemove import CalcRemoveLocalDroneCommand
+from service.fitOps import InternalCommandHistory
 from service.fit import Fit
 
 

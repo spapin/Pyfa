@@ -7,7 +7,7 @@ import gui.fitCommands as cmd
 import gui.mainFrame
 from gui.bitmap_loader import BitmapLoader
 from gui.contextMenu import ContextMenuCombined
-from gui.fitCommands.helpers import getSimilarModPositions
+from service.fitOps import getSimilarModPositions
 from service.ammo import Ammo
 from service.fit import Fit
 

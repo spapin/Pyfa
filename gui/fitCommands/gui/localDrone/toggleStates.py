@@ -3,8 +3,8 @@ import wx
 import eos.db
 import gui.mainFrame
 from gui import globalEvents as GE
-from gui.fitCommands.calc.drone.localToggleStates import CalcToggleLocalDroneStatesCommand
-from gui.fitCommands.helpers import InternalCommandHistory
+from service.fitOps.calc.drone.localToggleStates import CalcToggleLocalDroneStatesCommand
+from service.fitOps import InternalCommandHistory
 from service.fit import Fit
 
 

@@ -8,11 +8,11 @@ from eos.saveddata.fighter import Fighter as EosFighter
 from eos.saveddata.fit import Fit as EosFit
 from eos.saveddata.module import Module as EosModule
 from gui import globalEvents as GE
-from gui.fitCommands.calc.drone.projectedChangeState import CalcChangeProjectedDroneStateCommand
-from gui.fitCommands.calc.fighter.projectedChangeState import CalcChangeProjectedFighterStateCommand
-from gui.fitCommands.calc.module.projectedChangeStates import CalcChangeProjectedModuleStatesCommand
-from gui.fitCommands.calc.projectedFit.changeState import CalcChangeProjectedFitStateCommand
-from gui.fitCommands.helpers import InternalCommandHistory
+from service.fitOps.calc.drone.projectedChangeState import CalcChangeProjectedDroneStateCommand
+from service.fitOps.calc.fighter.projectedChangeState import CalcChangeProjectedFighterStateCommand
+from service.fitOps.calc.module.projectedChangeStates import CalcChangeProjectedModuleStatesCommand
+from service.fitOps.calc.projectedFit.changeState import CalcChangeProjectedFitStateCommand
+from service.fitOps import InternalCommandHistory
 from service.fit import Fit
 
 

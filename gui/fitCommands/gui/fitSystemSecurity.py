@@ -4,8 +4,8 @@ from service.fit import Fit
 import eos.db
 import gui.mainFrame
 from gui import globalEvents as GE
-from gui.fitCommands.helpers import InternalCommandHistory
-from gui.fitCommands.calc.fitSystemSecurity import CalcChangeFitSystemSecurityCommand
+from service.fitOps import InternalCommandHistory
+from service.fitOps.calc.fitSystemSecurity import CalcChangeFitSystemSecurityCommand
 
 
 class GuiChangeFitSystemSecurityCommand(wx.Command):

@@ -5,9 +5,9 @@ import wx
 import eos.db
 import gui.mainFrame
 from gui import globalEvents as GE
-from gui.fitCommands.calc.drone.projectedChangeAmount import CalcChangeProjectedDroneAmountCommand
-from gui.fitCommands.calc.drone.projectedRemove import CalcRemoveProjectedDroneCommand
-from gui.fitCommands.helpers import InternalCommandHistory
+from service.fitOps.calc.drone.projectedChangeAmount import CalcChangeProjectedDroneAmountCommand
+from service.fitOps.calc.drone.projectedRemove import CalcRemoveProjectedDroneCommand
+from service.fitOps import InternalCommandHistory
 from service.fit import Fit
 
 

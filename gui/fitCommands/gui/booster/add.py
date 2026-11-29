@@ -3,8 +3,8 @@ import wx
 import eos.db
 import gui.mainFrame
 from gui import globalEvents as GE
-from gui.fitCommands.calc.booster.add import CalcAddBoosterCommand
-from gui.fitCommands.helpers import BoosterInfo, InternalCommandHistory
+from service.fitOps.calc.booster.add import CalcAddBoosterCommand
+from service.fitOps import BoosterInfo, InternalCommandHistory
 from service.fit import Fit
 from service.market import Market
 

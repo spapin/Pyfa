@@ -45,7 +45,7 @@ from service.fit import Fit
 from service.market import Market
 from service.settings import MarketPriceSettings
 from config import slotColorMap, slotColorMapDark, errColor, errColorDark
-from gui.fitCommands.helpers import getSimilarModPositions
+from service.fitOps import getSimilarModPositions
 
 pyfalog = Logger(__name__)
 _t = wx.GetTranslation

@@ -3,8 +3,8 @@ import wx
 import eos.db
 import gui.mainFrame
 from gui import globalEvents as GE
-from gui.fitCommands.calc.implant.add import CalcAddImplantCommand
-from gui.fitCommands.helpers import ImplantInfo, InternalCommandHistory
+from service.fitOps.calc.implant.add import CalcAddImplantCommand
+from service.fitOps import ImplantInfo, InternalCommandHistory
 from service.fit import Fit
 
 

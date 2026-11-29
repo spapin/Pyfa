@@ -3,9 +3,9 @@ import wx
 import eos.db
 import gui.mainFrame
 from gui import globalEvents as GE
-from gui.fitCommands.calc.fighter.changeAmount import CalcChangeFighterAmountCommand
-from gui.fitCommands.calc.fighter.projectedRemove import CalcRemoveProjectedFighterCommand
-from gui.fitCommands.helpers import InternalCommandHistory
+from service.fitOps.calc.fighter.changeAmount import CalcChangeFighterAmountCommand
+from service.fitOps.calc.fighter.projectedRemove import CalcRemoveProjectedFighterCommand
+from service.fitOps import InternalCommandHistory
 from service.fit import Fit
 
 

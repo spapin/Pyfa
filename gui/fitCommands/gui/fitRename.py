@@ -3,8 +3,8 @@ import wx
 import eos.db
 import gui.globalEvents as GE
 import gui.mainFrame
-from gui.fitCommands.calc.fitRename import CalcFitRenameCommand
-from gui.fitCommands.helpers import InternalCommandHistory
+from service.fitOps.calc.fitRename import CalcFitRenameCommand
+from service.fitOps import InternalCommandHistory
 
 
 class GuiRenameFitCommand(wx.Command):

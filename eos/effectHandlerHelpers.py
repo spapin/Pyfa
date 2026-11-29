@@ -258,14 +258,16 @@ class HandledImplantList(HandledList):
             return
         HandledList.insert(self, idx, implant)
 
-    def makeRoom(self, implant):
-        # if needed, remove booster that was occupying slot
+    def makeRoom(self, implant, snapshot=lambda obj: obj):
+        """
+        Remove implant occupying the same slot, if any. Returns its position and snapshot(removed implant),
+        taken before removal, or (None, None).
+        """
         oldObj = next((i for i in self if i.slot == implant.slot), None)
         if oldObj is not None:
             pyfalog.info("Slot {0} occupied with {1}, replacing with {2}", implant.slot, oldObj.item.name, implant.item.name)
             position = self.index(oldObj)
-            from gui.fitCommands.helpers import ImplantInfo
-            implantInfo = ImplantInfo.fromImplant(oldObj)
+            implantInfo = snapshot(oldObj)
             oldObj.itemID = 0  # hack to remove from DB. See GH issue #324
             self.remove(oldObj)
             return position, implantInfo
@@ -299,14 +301,16 @@ class HandledBoosterList(HandledList):
             return
         HandledList.insert(self, idx, booster)
 
-    def makeRoom(self, booster):
-        # if needed, remove booster that was occupying slot
+    def makeRoom(self, booster, snapshot=lambda obj: obj):
+        """
+        Remove booster occupying the same slot, if any. Returns its position and snapshot(removed booster),
+        taken before removal, or (None, None).
+        """
         oldObj = next((b for b in self if b.slot == booster.slot), None)
         if oldObj is not None:
             pyfalog.info("Slot {0} occupied with {1}, replacing with {2}", booster.slot, oldObj.item.name, booster.item.name)
             position = self.index(oldObj)
-            from gui.fitCommands.helpers import BoosterInfo
-            boosterInfo = BoosterInfo.fromBooster(oldObj)
+            boosterInfo = snapshot(oldObj)
             oldObj.itemID = 0  # hack to remove from DB. See GH issue #324
             self.remove(oldObj)
             return position, boosterInfo
@@ -359,7 +363,11 @@ class HandledProjectedModList(HandledList):
     def currentSystemEffect(self):
         return next((m for m in self if m.isExclusiveSystemEffect), None)
 
-    def makeRoom(self, proj):
+    def makeRoom(self, proj, snapshot=lambda obj: obj):
+        """
+        Exclusive system effects replace the current one. Returns position and snapshot(removed effect),
+        taken before removal, or (None, None).
+        """
         if proj.isExclusiveSystemEffect:
             # remove other system effects - only 1 per fit plz
             mod = self.currentSystemEffect
@@ -367,9 +375,7 @@ class HandledProjectedModList(HandledList):
             if mod:
                 pyfalog.info("System effect occupied with {0}, removing it to make space for {1}".format(mod.item.name, proj.item.name))
                 position = self.index(mod)
-                # We need to pack up this info, so whatever...
-                from gui.fitCommands.helpers import ModuleInfo
-                modInfo = ModuleInfo.fromModule(mod)
+                modInfo = snapshot(mod)
                 self.remove(mod)
                 return position, modInfo
         return None, None

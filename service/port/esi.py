@@ -31,7 +31,7 @@ from eos.saveddata.fighter import Fighter
 from eos.saveddata.fit import Fit
 from eos.saveddata.module import Module
 from eos.saveddata.ship import Ship
-from gui.fitCommands.helpers import activeStateLimit
+from service.fitOps import activeStateLimit
 from service.fit import Fit as svcFit
 from service.market import Market
 

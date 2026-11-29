@@ -3,8 +3,8 @@ import wx
 import eos.db
 import gui.mainFrame
 from gui import globalEvents as GE
-from gui.fitCommands.calc.shipModeChange import CalcChangeShipModeCommand
-from gui.fitCommands.helpers import InternalCommandHistory
+from service.fitOps.calc.shipModeChange import CalcChangeShipModeCommand
+from service.fitOps import InternalCommandHistory
 from service.fit import Fit
 
 

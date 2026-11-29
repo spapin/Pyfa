@@ -5,7 +5,7 @@ import wx
 import gui.mainFrame
 from gui import fitCommands as cmd
 from gui.contextMenu import ContextMenuCombined
-from gui.fitCommands.helpers import getSimilarFighters
+from service.fitOps import getSimilarFighters
 from service.fit import Fit
 
 _t = wx.GetTranslation

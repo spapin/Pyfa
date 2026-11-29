@@ -3,8 +3,8 @@ import wx
 import eos.db
 import gui.mainFrame
 from gui import globalEvents as GE
-from gui.fitCommands.calc.cargo.add import CalcAddCargoCommand
-from gui.fitCommands.helpers import CargoInfo, InternalCommandHistory
+from service.fitOps.calc.cargo.add import CalcAddCargoCommand
+from service.fitOps import CargoInfo, InternalCommandHistory
 from service.market import Market
 
 

@@ -33,7 +33,7 @@ from gui.utils.staticHelpers import DragDropHelper
 from service.fit import Fit
 from service.market import Market
 import gui.fitCommands as cmd
-from gui.fitCommands.helpers import droneStackLimit
+from service.fitOps import droneStackLimit
 
 
 DRONE_ORDER = ('Light Scout Drones', 'Light Hybrid Drones',

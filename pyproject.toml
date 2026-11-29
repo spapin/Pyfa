@@ -98,7 +98,6 @@ forbidden_modules = ["service", "gui", "graphs", "config"]
 allow_indirect_imports = true
 ignore_imports = [
     "eos.db.migration -> config",  # phase 5: pass backup path in
-    "eos.effectHandlerHelpers -> gui.fitCommands.helpers",  # phase 2: makeRoom returns removed object
 ]
 
 [[tool.importlinter.contracts]]
@@ -113,14 +112,6 @@ ignore_imports = [
     "service.esi -> gui.globalEvents",  # phase 4
     "service.esi -> gui.mainFrame",  # phase 4
     "service.esi -> gui.ssoLogin",  # phase 4
-    "service.port.dna -> gui.fitCommands.helpers",  # phase 2
-    "service.port.efs -> gui.fitCommands.calc.module.changeCharges",  # phase 2
-    "service.port.efs -> gui.fitCommands.calc.module.localAdd",  # phase 2
-    "service.port.efs -> gui.fitCommands.calc.module.localRemove",  # phase 2
-    "service.port.efs -> gui.fitCommands.helpers",  # phase 2
-    "service.port.eft -> gui.fitCommands.helpers",  # phase 2
-    "service.port.esi -> gui.fitCommands.helpers",  # phase 2
-    "service.port.xml -> gui.fitCommands.helpers",  # phase 2
 ]
 
 [[tool.importlinter.contracts]]

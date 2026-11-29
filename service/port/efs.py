@@ -16,10 +16,9 @@ from eos.effectHandlerHelpers import HandledList
 from eos.db import gamedata_session, getCategory, getAttributeInfo, getGroup
 from eos.gamedata import Attribute, Effect, Group, Item, ItemEffect
 from eos.utils.spoolSupport import SpoolType, SpoolOptions
-from gui.fitCommands.calc.module.localAdd import CalcAddLocalModuleCommand
-from gui.fitCommands.calc.module.localRemove import CalcRemoveLocalModulesCommand
-from gui.fitCommands.calc.module.changeCharges import CalcChangeModuleChargesCommand
-from gui.fitCommands.helpers import ModuleInfo
+from service.fitOps.calc.module.localAdd import CalcAddLocalModuleCommand
+from service.fitOps.calc.module.changeCharges import CalcChangeModuleChargesCommand
+from service.fitOps import ModuleInfo
 
 
 pyfalog = Logger(__name__)
@@ -42,7 +41,7 @@ class EfsPort:
         shipHasMedSlots = fit.ship.getModifiedItemAttr("medSlots") > 0
         shipPower = fit.ship.getModifiedItemAttr("powerOutput")
         # Monitors have a 99% reduction to prop mod power requirements
-        if fit.ship.typeName == "Monitor":
+        if fit.ship.item.typeName == "Monitor":
             shipPower *= 100
         rigSize = fit.ship.getModifiedItemAttr("rigSize")
         if not shipHasMedSlots:
@@ -68,18 +67,19 @@ class EfsPort:
 
         if propID is None:
             return None
-        cmd = CalcAddLocalModuleCommand(fitID, ModuleInfo(itemID=propID))
-        cmd.Do()
-        if cmd.needsGuiRecalc:
+        addCmd = CalcAddLocalModuleCommand(fitID, ModuleInfo(itemID=propID))
+        # No free mid slot, or the MWD can't be fit: no MWD speed to report
+        if not addCmd.Do():
+            return None
+        if addCmd.needsGuiRecalc:
             sFit.recalc(fit)
         fit = eos.db.getFit(fitID)
         mwdPropSpeed = fit.maxSpeed
-        mwdPosition = list(filter(lambda mod: mod.item and mod.item.ID == propID, fit.modules))[0].position
-        cmd = CalcRemoveLocalModulesCommand(fitID, [mwdPosition])
-        cmd.Do()
-        if cmd.needsGuiRecalc:
-            sFit.recalc(fit)
-        fit = eos.db.getFit(fitID)
+        # Undo removes exactly the module added above (looking it up by type could hit an MWD the fit already had)
+        addCmd.Undo()
+        # Module -> fit relationship (.owner) is only set by SQLAlchemy on flush
+        eos.db.flush()
+        sFit.recalc(fit)
         return mwdPropSpeed
 
     @staticmethod

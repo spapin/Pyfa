@@ -3,11 +3,11 @@ import wx
 import eos.db
 import gui.mainFrame
 from gui import globalEvents as GE
-from gui.fitCommands.calc.cargo.add import CalcAddCargoCommand
-from gui.fitCommands.calc.cargo.remove import CalcRemoveCargoCommand
-from gui.fitCommands.calc.module.localRemove import CalcRemoveLocalModulesCommand
-from gui.fitCommands.calc.module.localReplace import CalcReplaceLocalModuleCommand
-from gui.fitCommands.helpers import CargoInfo, InternalCommandHistory, ModuleInfo, restoreRemovedDummies
+from service.fitOps.calc.cargo.add import CalcAddCargoCommand
+from service.fitOps.calc.cargo.remove import CalcRemoveCargoCommand
+from service.fitOps.calc.module.localRemove import CalcRemoveLocalModulesCommand
+from service.fitOps.calc.module.localReplace import CalcReplaceLocalModuleCommand
+from service.fitOps import CargoInfo, InternalCommandHistory, ModuleInfo, restoreRemovedDummies
 from service.fit import Fit
 
 

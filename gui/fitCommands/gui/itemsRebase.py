@@ -3,12 +3,12 @@ import wx
 import eos.db
 import gui.mainFrame
 from gui import globalEvents as GE
-from gui.fitCommands.helpers import CargoInfo, InternalCommandHistory
+from service.fitOps import CargoInfo, InternalCommandHistory
 from service.fit import Fit
-from gui.fitCommands.calc.cargo.add import CalcAddCargoCommand
-from gui.fitCommands.calc.cargo.remove import CalcRemoveCargoCommand
-from gui.fitCommands.calc.itemRebase import CalcRebaseItemCommand
-from gui.fitCommands.calc.module.changeCharges import CalcChangeModuleChargesCommand
+from service.fitOps.calc.cargo.add import CalcAddCargoCommand
+from service.fitOps.calc.cargo.remove import CalcRemoveCargoCommand
+from service.fitOps.calc.itemRebase import CalcRebaseItemCommand
+from service.fitOps.calc.module.changeCharges import CalcChangeModuleChargesCommand
 
 
 class GuiRebaseItemsCommand(wx.Command):

@@ -9,7 +9,7 @@ from eos.saveddata.fighter import Fighter as EosFighter
 from eos.saveddata.fit import Fit as EosFit
 from eos.saveddata.module import Module as EosModule
 from gui.contextMenu import ContextMenuCombined
-from gui.fitCommands.helpers import getSimilarFighters, getSimilarModPositions
+from service.fitOps import getSimilarFighters, getSimilarModPositions
 from service.fit import Fit
 
 _t = wx.GetTranslation

@@ -3,8 +3,8 @@ import wx
 import eos.db
 import gui.mainFrame
 from gui import globalEvents as GE
-from gui.fitCommands.calc.commandLink.remove import CalcRemoveCommandLinkCommand
-from gui.fitCommands.helpers import InternalCommandHistory
+from service.fitOps.calc.commandLink.remove import CalcRemoveCommandLinkCommand
+from service.fitOps import InternalCommandHistory
 from service.fit import Fit
 
 

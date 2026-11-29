@@ -3,7 +3,7 @@ import wx
 import gui.fitCommands as cmd
 import gui.mainFrame
 from gui.contextMenu import ContextMenuSingle
-from gui.fitCommands.helpers import droneStackLimit
+from service.fitOps import droneStackLimit
 from service.fit import Fit
 
 _t = wx.GetTranslation

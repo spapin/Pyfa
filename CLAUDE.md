@@ -31,18 +31,20 @@ engine (`eos`) that reproduces in-game stat calculations. GPLv3 (eos itself is L
 
 ```
 pyfa.py ─ config.py (global mutable config: paths, cipher, logging, wx colours)
-  gui/        wx views, context menus, columns, dialogs; undo/redo commands (gui/fitCommands)
-  graphs/     matplotlib graphs; graphs/data/<graph>/{graph,getter,calc,cache}.py
-  service/    singletons (`X.getInstance()`): Fit, Market, Character, Price, Port, Esi, Settings…
+  gui/        wx views, context menus, columns, dialogs; GUI undo/redo commands (gui/fitCommands/gui)
+  graphs/     graphs/gui (wx, matplotlib) over graphs/data/<graph>/{graph,getter,calc,cache}.py (no GUI)
+  service/    singletons (`X.getInstance()`): Fit, Market, Character, Price, Port, Esi, Settings…;
+              service/fitOps: undo-able fit operations (no wx)
   eos/        engine: gamedata + saveddata models, ORM mappings, effects, attribute calc
   eos/db      SQLAlchemy engines/sessions, table+mapper definitions, queries, saveddata migrations
+  utils/      pure helpers (formatting, rounding, i18n hook) — imports nothing from pyfa
 ```
 
-Cleanup plan with measured leaks and phases: `plans/layering-cleanup.md`.
-Intended direction is gui → service → eos, but it leaks: `service/esi.py` imports `gui.*`, `service/port/efs.py`
-and `dna.py` import `gui.fitCommands.*`, nine `service` modules import `wx` (for `wx.CallAfter`, CommandProcessor),
-`config.py` imports `wx` and `eos.const`, and `eos/modifiedAttributeDict.py` imports `eos.db` queries. Don't add
-new upward imports; when unavoidable, import lazily inside the function (the existing convention for cycles).
+Cleanup plan with measured leaks and progress: `plans/layering-cleanup.md`. Rules are enforced by
+`lint-imports`; remaining allowlisted leaks: `service/esi.py` → `gui.*`, services using `wx` (`wx.CallAfter`,
+per-fit `wx.CommandProcessor` in `service/fit.py`), `eos/db/migration.py` → root `config`. `config.py` imports
+`wx` and `eos.const` (not covered by the contracts), `eos/modifiedAttributeDict.py` imports `eos.db` queries.
+Non-GUI code translates with `from utils.i18n import _t` (never `wx.GetTranslation`). Don't add upward imports.
 
 ## Startup sequence (pyfa.py)
 
@@ -146,15 +148,19 @@ Import order matters: anything importing `eos.db` before `config.defPaths()` bin
   extractable. Catalogs in `locale/` compiled by `scripts/compile_lang.py`. (A bare `_` is **not** defined —
   `builtinViewColumns/misc.py:52` and `droneRegen.py:53` use it and would NameError.)
 - **Mutations must go through commands**, never edit fits directly from views:
-  - `gui/fitCommands/calc/**` — `Calc*Command(wx.Command)`: atomic model changes on the eos objects, each
-    with an exact `Undo`. They call `sFit.recalc` only when needed and expose `needsGuiRecalc`.
+  - `service/fitOps/calc/**` — `Calc*Command(Command)` (pure-Python `service.fitOps.command.Command`, same
+    Do/Undo interface as `wx.Command`): atomic model changes on the eos objects, each with an exact `Undo`.
+    They call `sFit.recalc` only when needed and expose `needsGuiRecalc`. Usable without wx (import/export).
   - `gui/fitCommands/gui/**` — `Gui*Command(wx.Command)`: user-level action composed of calc commands via
-    `InternalCommandHistory` (`submit`, `submitBatch` with rollback, `undoAll`), then `eos.db.flush()` →
-    `sFit.recalc` → `sFit.fill` → `eos.db.commit()` → `wx.PostEvent(mainFrame, GE.FitChanged(fitIDs=…))`.
-  - Submit from GUI: `self.mainFrame.command.Submit(cmd.GuiXxxCommand(fitID, …))`.
-  - `gui/fitCommands/helpers.py`: `ModuleInfo`, `DroneInfo`, `FighterInfo`, `ImplantInfo`, … snapshot/restore
-    value objects (`fromModule()` / `toModule()`), `restoreCheckedStates`, `activeStateLimit`.
-  - Export new commands in `gui/fitCommands/__init__.py`.
+    `InternalCommandHistory` (= `service.fitOps.CommandHistory`: `submit`, `submitBatch` with rollback,
+    `undoAll`), then `eos.db.flush()` → `sFit.recalc` → `sFit.fill` → `eos.db.commit()` →
+    `wx.PostEvent(mainFrame, GE.FitChanged(fitIDs=…))`. Calling `Undo()` of a calc command directly needs the
+    same `eos.db.flush()` before recalculating (module `.owner` is only set on flush).
+  - Submit from GUI: `self.mainFrame.command.Submit(cmd.GuiXxxCommand(fitID, …))` (per-fit `wx.CommandProcessor`).
+  - `service/fitOps/info.py` (re-exported by `service.fitOps`; old path `gui/fitCommands/helpers.py` is a
+    shim): `ModuleInfo`, `DroneInfo`, `FighterInfo`, `ImplantInfo`, … snapshot/restore value objects
+    (`fromModule()` / `toModule()`), `restoreCheckedStates`, `activeStateLimit`.
+  - Export new GUI commands in `gui/fitCommands/__init__.py`.
 - Events: `gui/globalEvents.py` (`FitChanged`, `FitRenamed`, `FitRemoved`, `CharChanged`,
   `TargetProfileChanged`, `GraphOptionChanged`, SSO…). Views bind on `mainFrame` and refresh from services.
 - Plugin-style registries (import side-effect + `Cls.register()` at module bottom; order of import in the

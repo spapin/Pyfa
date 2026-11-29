@@ -3,9 +3,9 @@ import wx
 import eos.db
 import gui.mainFrame
 from gui import globalEvents as GE
-from gui.fitCommands.calc.module.projectedAdd import CalcAddProjectedModuleCommand
-from gui.fitCommands.calc.module.projectedRemove import CalcRemoveProjectedModuleCommand
-from gui.fitCommands.helpers import InternalCommandHistory, ModuleInfo
+from service.fitOps.calc.module.projectedAdd import CalcAddProjectedModuleCommand
+from service.fitOps.calc.module.projectedRemove import CalcRemoveProjectedModuleCommand
+from service.fitOps import InternalCommandHistory, ModuleInfo
 from service.fit import Fit
 
 

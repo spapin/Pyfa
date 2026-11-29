@@ -52,7 +52,7 @@ def fitStats(fit):
 
 
 def _withProjection(targetKey, sourceKey):
-    from gui.fitCommands.calc.projectedFit.add import CalcAddProjectedFitCommand
+    from service.fitOps.calc.projectedFit.add import CalcAddProjectedFitCommand
     target = importFit(targetKey)
     source = importFit(sourceKey)
     assert CalcAddProjectedFitCommand(fitID=target.ID, projectedFitID=source.ID, amount=1).Do()
@@ -60,7 +60,7 @@ def _withProjection(targetKey, sourceKey):
 
 
 def _withCommand(targetKey, boosterKey):
-    from gui.fitCommands.calc.commandFit.add import CalcAddCommandCommand
+    from service.fitOps.calc.commandFit.add import CalcAddCommandCommand
     target = importFit(targetKey)
     booster = importFit(boosterKey)
     assert CalcAddCommandCommand(fitID=target.ID, commandFitID=booster.ID).Do()

@@ -3,8 +3,8 @@ import wx
 import eos.db
 import gui.mainFrame
 from gui import globalEvents as GE
-from gui.fitCommands.calc.drone.projectedAdd import CalcAddProjectedDroneCommand
-from gui.fitCommands.helpers import DroneInfo, InternalCommandHistory
+from service.fitOps.calc.drone.projectedAdd import CalcAddProjectedDroneCommand
+from service.fitOps import DroneInfo, InternalCommandHistory
 from service.fit import Fit
 
 

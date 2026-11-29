@@ -1,25 +1,25 @@
 """
-Fit operations (gui/fitCommands/calc, moving to service/fitOps in plans/layering-cleanup.md phase 2):
+Fit operations (service/fitOps, moved out of gui/fitCommands in plans/layering-cleanup.md phase 2):
 each operation must change the fit as intended and Undo must restore it exactly, stats included.
 """
 import pytest
 
 import eos.db
 from eos.const import FittingModuleState
-from gui.fitCommands.calc.booster.add import CalcAddBoosterCommand
-from gui.fitCommands.calc.commandFit.add import CalcAddCommandCommand
-from gui.fitCommands.calc.drone.localAdd import CalcAddLocalDroneCommand
-from gui.fitCommands.calc.drone.localRemove import CalcRemoveLocalDroneCommand
-from gui.fitCommands.calc.implant.add import CalcAddImplantCommand
-from gui.fitCommands.calc.module.changeCharges import CalcChangeModuleChargesCommand
-from gui.fitCommands.calc.module.localAdd import CalcAddLocalModuleCommand
-from gui.fitCommands.calc.module.localChangeStates import CalcChangeLocalModuleStatesCommand
-from gui.fitCommands.calc.module.localRemove import CalcRemoveLocalModulesCommand
-from gui.fitCommands.calc.module.localReplace import CalcReplaceLocalModuleCommand
-from gui.fitCommands.calc.module.localSwap import CalcSwapLocalModuleCommand
-from gui.fitCommands.calc.module.projectedAdd import CalcAddProjectedModuleCommand
-from gui.fitCommands.calc.projectedFit.add import CalcAddProjectedFitCommand
-from gui.fitCommands.helpers import BoosterInfo, DroneInfo, ImplantInfo, InternalCommandHistory, ModuleInfo
+from service.fitOps.calc.booster.add import CalcAddBoosterCommand
+from service.fitOps.calc.commandFit.add import CalcAddCommandCommand
+from service.fitOps.calc.drone.localAdd import CalcAddLocalDroneCommand
+from service.fitOps.calc.drone.localRemove import CalcRemoveLocalDroneCommand
+from service.fitOps.calc.implant.add import CalcAddImplantCommand
+from service.fitOps.calc.module.changeCharges import CalcChangeModuleChargesCommand
+from service.fitOps.calc.module.localAdd import CalcAddLocalModuleCommand
+from service.fitOps.calc.module.localChangeStates import CalcChangeLocalModuleStatesCommand
+from service.fitOps.calc.module.localRemove import CalcRemoveLocalModulesCommand
+from service.fitOps.calc.module.localReplace import CalcReplaceLocalModuleCommand
+from service.fitOps.calc.module.localSwap import CalcSwapLocalModuleCommand
+from service.fitOps.calc.module.projectedAdd import CalcAddProjectedModuleCommand
+from service.fitOps.calc.projectedFit.add import CalcAddProjectedFitCommand
+from service.fitOps import BoosterInfo, DroneInfo, ImplantInfo, InternalCommandHistory, ModuleInfo
 from service.fit import Fit as FitService
 from service.market import Market
 from tests.engine.test_golden_stats import fitStats

@@ -3,8 +3,8 @@ import wx
 import eos.db
 import gui.mainFrame
 from gui import globalEvents as GE
-from gui.fitCommands.calc.module.localRemove import CalcRemoveLocalModulesCommand
-from gui.fitCommands.helpers import InternalCommandHistory, restoreRemovedDummies
+from service.fitOps.calc.module.localRemove import CalcRemoveLocalModulesCommand
+from service.fitOps import InternalCommandHistory, restoreRemovedDummies
 from service.fit import Fit
 from service.market import Market
 

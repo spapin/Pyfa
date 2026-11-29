@@ -1,12 +1,12 @@
 # Plan: fix leaky abstractions / layering
 
-Status: phases 0-1 done (2026-11-29). Work happens on `Joepopo-Edit`; each phase is a self-contained, shippable PR.
+Status: phases 0-2 done (2026-11-29). Work happens on `Joepopo-Edit`; each phase is a self-contained, shippable PR.
 
 | Phase | State |
 |---|---|
 | 0 Safety net | done: 9 golden stat scenarios, 15 fit-op round-trip tests, 5 import contracts (33 allowlisted violations), CI `checks.yml` |
 | 1 Pure helpers | done: `utils.round`, `utils.numberFormatter` (shims left), `utils.i18n` hook (wx translator installed by `gui/__init__`), graph EHP mode passed in by graph window; allowlist 33 → 22 |
-| 2 Fit ops out of GUI | todo |
+| 2 Fit ops out of GUI | done: 59 operations + info objects moved to `service/fitOps` on a pure `Command`/`CommandHistory`; `makeRoom()` takes a snapshot callback (eos no longer imports gui); `gui/fitCommands/helpers.py` shim; allowlist 22 → 13. Fixed EFS export crashes found by new tests |
 | 3 Unit of work | todo |
 | 4 Services ↛ GUI | todo |
 | 5 Bootstrap/config | todo |
