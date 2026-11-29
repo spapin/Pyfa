@@ -1,0 +1,209 @@
+# pyfa — working reference
+
+pyfa (Python Fitting Assistant) is a desktop ship-fitting simulator for EVE Online: wxPython GUI, SQLite (via
+SQLAlchemy 2.0, imperative mappings) for both static game data and user data, and a homegrown "dogma" attribute
+engine (`eos`) that reproduces in-game stat calculations. GPLv3 (eos itself is LGPL).
+
+## Running / tooling
+
+- Python 3.14 (`.python-version`), deps managed by **uv** (`pyproject.toml`, `uv.lock`). `uv sync` → `.venv`.
+- Build gamedata + translations before first run: `uv run python scripts/compile_lang.py`, `uv run python db_update.py`.
+- Run: `uv run python pyfa.py` (flags: `-d` debug/console log, `-l debug` log level, `-s <dir>` save path,
+  `-r` save in repo root, `-p <dir>` cProfile, `-i xx_YY` language).
+- Lint: `.venv/Scripts/ruff.exe check <path>` (rules E/W/F, line length 120, formatter disabled). The repo has
+  ~1.8k pre-existing findings (mostly E501) — lint only the files you touch, don't mass-reformat.
+- Tests: `tests/` (pytest, ~800 lines, largely stale). **pytest is not in the dependency groups and CI does not
+  run tests** — CI (`.github/workflows/build.yml`) only builds Linux AppImage / Windows / macOS packages.
+  Verify changes by running the app, or with small throwaway scripts that import `eos`/`service` after
+  `config.defPaths()`.
+- Version shown to users comes from `version.yml` (the `pyproject.toml` version is fake).
+- `eve.db` (~100 MB) is a build artifact generated from `staticdata/` JSON by `db_update.py`; `pyfa.py` rebuilds it
+  automatically when `client_build` or `GAMEDATA_SCHEMA_VERSION` mismatches.
+
+## Layering (top → bottom)
+
+```
+pyfa.py ─ config.py (global mutable config: paths, cipher, logging, wx colours)
+  gui/        wx views, context menus, columns, dialogs; undo/redo commands (gui/fitCommands)
+  graphs/     matplotlib graphs; graphs/data/<graph>/{graph,getter,calc,cache}.py
+  service/    singletons (`X.getInstance()`): Fit, Market, Character, Price, Port, Esi, Settings…
+  eos/        engine: gamedata + saveddata models, ORM mappings, effects, attribute calc
+  eos/db      SQLAlchemy engines/sessions, table+mapper definitions, queries, saveddata migrations
+```
+
+Intended direction is gui → service → eos, but it leaks: `service/esi.py` imports `gui.*`, `service/port/efs.py`
+and `dna.py` import `gui.fitCommands.*`, nine `service` modules import `wx` (for `wx.CallAfter`, CommandProcessor),
+`config.py` imports `wx` and `eos.const`, and `eos/modifiedAttributeDict.py` imports `eos.db` queries. Don't add
+new upward imports; when unavoidable, import lazily inside the function (the existing convention for cycles).
+
+## Startup sequence (pyfa.py)
+
+`version_precheck()` → set `config.*` from CLI → `config.defPaths()` (paths, `.secret` Fernet key, sets
+`eos.config` connection strings, loads settings + locale) → `config.defLogging()` → `db_update` if needed →
+`import eos.db` (**creates engines and runs queries at import time**) → `import eos.events` (modified-date
+listeners) → `import service.prefetch` (saveddata migration + default data) → `create_all` → `PyfaApp` →
+`applyTheme` → `MainFrame` → ESI token validation thread → `MainLoop` → stop threads with `.stop()`.
+
+Import order matters: anything importing `eos.db` before `config.defPaths()` binds to the wrong DB path.
+
+## eos — the engine
+
+### Data
+- **Gamedata** (read-only, `eve.db`): `eos/gamedata.py` (`Item`, `Attribute`, `Effect`, `Group`, `Category`,
+  `MarketGroup`, `DynamicItem` = mutaplasmid…), mapped in `eos/db/gamedata/*.py`, queried via
+  `eos/db/gamedata/queries.py` (`getItem(idOrName)`, `getGroup`, `getAttributeInfo`, …). Query caching is
+  **disabled** (`config.py` sets `eos.config.gamedataCache = False`); hot paths memoize in module dicts instead
+  (see `modifiedAttributeDict.py` caches). `get_gamedata_session()` keeps one session per thread.
+- **Saveddata** (user DB `~/.pyfa/saveddata.db`): `eos/saveddata/*.py` (`Fit`, `Module`, `Drone`, `Fighter`,
+  `Cargo`, `Implant`, `Booster`, `Character`, `Skill`, `DamagePattern`, `TargetProfile`, `ImplantSet`,
+  `CommandLink`, `Mutator`, `Price`, `SsoCharacter`…), tables/mappers in `eos/db/saveddata/*.py`, queries in
+  `eos/db/saveddata/queries.py` (wrap writes in `sd_lock`). Single global `saveddata_session`
+  (autoflush off, expire_on_commit off). `eos.db.getFit`, `eos.db.save`, `eos.db.commit`, `eos.db.flush`.
+- Saveddata schema changes: add `eos/db/migrations/upgradeN.py` (applied by `eos/db/migration.py` using
+  `PRAGMA user_version`); also update the table definition in `eos/db/saveddata/`.
+- `eos/events.py` listens to column/relationship changes to bump `Fit.modified`.
+- Gamedata schema changes: bump `GAMEDATA_SCHEMA_VERSION` in `db_update.py`.
+
+### Effects (`eos/effects.py`, ~45k lines, ~2.5k classes)
+- One class per dogma effect, named `Effect<effectID>` (custom pyfa effects use 100000+). `Effect.__generateHandler`
+  (`eos/gamedata.py`) binds by `getattr(eos.effects, f"Effect{ID}")`; missing → `DummyEffect` (logged at
+  *error* level via the AttributeError branch).
+- Class attributes: `type` (tuple of `'passive' | 'active' | 'overheat' | 'offline' | 'projected' | 'gang' |
+  'structure'…`), `runTime` (`'earliest' | 'early' | 'normal' | 'late'`), optional `activeByDefault`,
+  `dealsDamage`, `prefix`, etc.
+- Handler: `handler(fit, src, context, projectionRange, **kwargs)` where `context` is e.g. `("module",)`,
+  `("projected","module")`, `("moduleCharge",)`, `("skill",)`; `kwargs['effect']` is the Effect.
+  Typical body uses the `HandledList` helpers on fit collections:
+  `fit.modules.filteredItemBoost(lambda mod: mod.item.requiresSkill("X"), "attr", value, stackingPenalties=True)`
+  and `fit.ship.boostItemAttr(...)` / `multiplyItemAttr` / `increaseItemAttr` / `forceItemAttr` (+ `Charge`
+  variants). The docstring lists the effect name and "Used by:" (regenerated by `scripts/effectUsedBy.py`).
+- When CCP adds items, the usual work is: update `staticdata/` → `db_update.py` → add/adjust `EffectNNNN`
+  classes → maybe a `service/conversions/releaseXxx.py` rename map.
+
+### Attribute calculation
+- `eos/modifiedAttributeDict.py::ModifiedAttributeDict` holds per-item `original` values plus queued operations
+  (`preAssign`, `increase` pre/post, `multiply`, stacking-penalised `multiply` groups, `boost` = percent,
+  `force`). Values are computed lazily on read: `preAssign/original → +pre → ×mult → ×penalised (sorted,
+  exp(-i²/7.1289)) → +post → clamp min/max attr → round cpu/power`. Also records "affected by" for the GUI.
+  `getExtended(..., extraMultipliers, ignoreAfflictors)` recomputes hypotheticals (used by graphs).
+- `ItemAttrShortcut.getModifiedItemAttr(key, default=0)` / `ChargeAttrShortcut.getModifiedChargeAttr` are how
+  everything reads stats.
+- `eos/saveddata/fit.py::Fit.calculateModifiedAttributes(targetFit=None, type=CalcType.LOCAL)` is the
+  recursive driver: resets dependent fits → calculates command fits (`CalcType.COMMAND`, populating
+  `commandBonuses`) → applies generic `commandLinks` → `clear()` → for each runTime in order iterates
+  character+ship, drones, fighters, boosters, implants, modules (rigs/subsystems first), then mode and
+  projected items, calling `item.calculateModifiedAttributes(fit, runTime, …)` → `__runCommandBoosts`
+  (warfareBuffID switch) → projection effects → marks `__calculated` → recurses into projected fits
+  (`CalcType.PROJECTED`). Structures use a restricted item set.
+- `Module.calculateModifiedAttributes` decides which effects run from module state
+  (`FittingModuleState`: OFFLINE < ONLINE < ACTIVE < OVERHEATED) and effect type.
+- Derived stats (DPS, tank, cap sim `eos/capSim.py`, mining, align, lock time) are lazy properties/methods on
+  `Fit` with caches cleared in `Fit.clear()`. Shared value types: `eos/utils/stats.py` (`DmgTypes`, `RRTypes`),
+  spool logic `eos/utils/spoolSupport.py`, cycle modelling `eos/utils/cycles.py`.
+- Constants/enums: `eos/const.py` (`FittingSlot`, `FittingModuleState`, `FittingHardpoint`, `Operator`,
+  `CalcType`, `ImplantLocation`, `SpoolType`…).
+
+## service — application layer
+
+- Each service is a lazy singleton: `Fit.getInstance()`, `Market.getInstance()`, `Character`, `Price`, `Port`,
+  `Esi`, `DamagePattern`, `TargetProfile`, `ImplantSets`, `Attribute`, `Ammo`, settings classes.
+- `service/fit.py::Fit`: `getFit(fitID)` (loads, recalcs projected fits, `fill()`s dummy slots, validates
+  states), `recalc(fit)` (`fit.clear()` + `calculateModifiedAttributes()`), `fill`, `switchFit`, `newFit`,
+  `copyFit` (deepcopy), `deleteFit`, `checkStates`, `getCommandProcessor(fitID)` (per-fit wx undo stack, 100 deep).
+  `DeferRecalc` monkeypatches `recalc` to batch.
+- `service/market.py`: item/group/market-tree lookups, search (worker thread + `wx.CallAfter` callback),
+  ship browser worker, recently used. `service/price.py` + `service/marketSources/*`: price fetching thread.
+- Prices: `Item.price` → saveddata `eos/saveddata/price.py::Price` (valid 24h, failed fetches retried after
+  4h/15min). `Price.getPrices(items, cb)` queues a fetch on `PriceWorkerThread` (skips still-valid prices);
+  `waitforthread=True` only waits for someone else's fetch. Fetch triggers: stats price panes on fit change, and
+  the market item list prefetching listed items (`ItemView.update` → `prefetchPrices`, tracking `pricePending`;
+  its "Item Price" column never asks for delayed text — the list re-renders that column when the fetch
+  callback fires). The fitting-view Price column returns
+  `False` for invalid prices → `Display` calls `delayedText()` and shows `getPendingText()` (last known price, or ↻).
+- `service/port/`: import/export. `Port.importAuto(text)` sniffs format → `eft.py` (EFT text), `dna.py`,
+  `esi.py` (JSON), `xml.py` (EVE XML), `muta.py` (mutated items), `multibuy.py`, `efs.py` (stats JSON),
+  `shipstats.py`.
+- `service/esi.py`, `esiAccess.py`, `server.py`: EVE SSO (PKCE, local callback server) and ESI fittings/skills.
+  Tokens encrypted with `config.cipher`.
+- `service/settings.py`: settings persisted as **pickled dicts** in the save dir (`SettingsProvider`), one class
+  per area (`NetworkSettings`, `StatViewSettings`, `ContextMenuSettings`, `EOSSettings`, `GraphSettings`,
+  `LocaleSettings`, `ThemeSettings`…). Add new keys to the class's defaults dict.
+- `service/conversions/`: item rename/merge maps applied on import and in migrations.
+- `service/prefetch.py`: runs saveddata migration, creates built-in damage patterns/characters (All 0/All 5).
+
+## gui
+
+- `gui/mainFrame.py::MainFrame` (singleton via `MainFrame.getInstance()`), `gui/app.py::PyfaApp` (locale).
+- Translation: GUI uses `_t = wx.GetTranslation` per module; eos uses an identity `_t` so strings are
+  extractable. Catalogs in `locale/` compiled by `scripts/compile_lang.py`. (A bare `_` is **not** defined —
+  `builtinViewColumns/misc.py:52` and `droneRegen.py:53` use it and would NameError.)
+- **Mutations must go through commands**, never edit fits directly from views:
+  - `gui/fitCommands/calc/**` — `Calc*Command(wx.Command)`: atomic model changes on the eos objects, each
+    with an exact `Undo`. They call `sFit.recalc` only when needed and expose `needsGuiRecalc`.
+  - `gui/fitCommands/gui/**` — `Gui*Command(wx.Command)`: user-level action composed of calc commands via
+    `InternalCommandHistory` (`submit`, `submitBatch` with rollback, `undoAll`), then `eos.db.flush()` →
+    `sFit.recalc` → `sFit.fill` → `eos.db.commit()` → `wx.PostEvent(mainFrame, GE.FitChanged(fitIDs=…))`.
+  - Submit from GUI: `self.mainFrame.command.Submit(cmd.GuiXxxCommand(fitID, …))`.
+  - `gui/fitCommands/helpers.py`: `ModuleInfo`, `DroneInfo`, `FighterInfo`, `ImplantInfo`, … snapshot/restore
+    value objects (`fromModule()` / `toModule()`), `restoreCheckedStates`, `activeStateLimit`.
+  - Export new commands in `gui/fitCommands/__init__.py`.
+- Events: `gui/globalEvents.py` (`FitChanged`, `FitRenamed`, `FitRemoved`, `CharChanged`,
+  `TargetProfileChanged`, `GraphOptionChanged`, SSO…). Views bind on `mainFrame` and refresh from services.
+- Plugin-style registries (import side-effect + `Cls.register()` at module bottom; order of import in the
+  package `__init__` = menu/column order):
+  - context menus `gui/builtinContextMenus/` (subclass `ContextMenuSingle/Combined/Unconditional`, implement
+    `display(callingWindow, srcContext, …)`, `getText`, `activate`),
+  - list columns `gui/builtinViewColumns/` (`ViewColumn`), stats panels `gui/builtinStatsViews/`,
+    preference pages `gui/builtinPreferenceViews/`, item-stats tabs `gui/builtinItemStatsViews/`,
+    addition panes `gui/builtinAdditionPanes/`, ship/market browser parts.
+- Main fitting list: `gui/builtinViews/fittingView.py`; tabs `gui/chrome_tabs.py`; dark mode `gui/utils/dark.py`
+  + `config.slotColorMap*`.
+- Fittings browser `gui/shipBrowser.py`: "stages" 1 groups / 2 ships / 3 fits / 4 search / 5 recent+import,
+  driven by `Stage*Selected` events (`gui/builtinShipBrowser/events.py`), card widgets in `lpane`. Optional tree
+  mode (`serviceFittingOptions["shipBrowserTreeView"]`, toolbar toggle) swaps stages 1–3 for
+  `builtinShipBrowser/shipTree.py` (group → ship → fit, lazy-populated, rebuilt keeping expansion); search and
+  recent still use the cards. Stage events received in tree mode reveal the group/ship in the tree.
+- Market item list (`gui/builtinMarketBrowser/itemView.py`) columns: Omega, icon, name, Meta
+  (`builtinViewColumns/metaInfo.py`), PG, CPU, Item Price. Header click sorts asc → desc → market order
+  (`sortItems`, persisted as `marketSortColumn`/`marketSortAscending` in `MarketPriceSettings`). Columns give
+  sort keys via `ViewColumn.getSortValue` (None = last) and opt out with `sortable = False`. Don't call
+  `BaseName.getText` for sorting — it consumes `marketShortcut` markers. Sort arrow goes into header text
+  (`updateSortIndicator`), not `ShowSortIndicator()`, which wipes header images on MSW.
+- Slot filter: selecting empty slot(s)/a rack header of one kind in `FittingView` (`updateMarketSlotFilter`)
+  calls `MarketBrowser.setSlotFilter(fitID, slot)`; fitted module selection, fit switch, or the "Show all" bar
+  button clears it. Compatibility comes from `Market.getSlotCompatibleItems(fit, slot)` — a once-built index
+  (bulk `directEffectRequest` / `directAttributeRequest`) mirroring `Module.fits()` static rules + free
+  hardpoints (verified identical to brute-force `fits()`; ignores maxGroupFitted and PG/CPU). Tree hides groups
+  not in `slotFilter.groupIDs` (`MarketTree.rebuild` keeps expansion); `ItemView.updateItemStore` filters items.
+  Setting `marketSlotFilter` (Market & Prices preferences). Selecting exactly one fitted module while the Market
+  page is shown jumps the market to its group (`FittingView.jumpMarketToModule`, base item for mutated; setting
+  `marketJumpOnModuleSelect`).
+- Import cycle: `service.fit` → `service.esi` → `gui.mainFrame` → … → `service.fit`. Standalone scripts must
+  `import gui.mainFrame` before `service.fit` (the app's startup order already does).
+- Screenshot gotcha: blitting native controls into a 32-bit `wx.Bitmap` loses ClearType text (alpha 0) — use
+  `wx.Bitmap(w, h, 24)`.
+
+## graphs
+
+`graphs/data/base/graph.py::FitGraph` (abstract: `name`, `internalName`, `xDefs`, `yDefs`, `inputs`,
+`_getters` mapping (x,y) spec → getter class; plot/point caches keyed by fit+target). Each graph lives in
+`graphs/data/<name>/` with `graph.py` (defs + `register()`), `getter.py` (`SmoothPointGetter`/`PointGetter`
+subclasses), optional `calc/` and `cache/`. GUI in `graphs/gui/` (matplotlib canvas). Cache cleanup driven by
+`GraphCacheCleanupReason` events when fits change.
+
+## Conventions & gotchas
+
+- camelCase methods/attributes (legacy, keep consistent within a file); 4-space indent; 120 cols; logbook
+  `pyfalog = Logger(__name__)` with `{}`-style lazy args.
+- Catch-all handlers re-raise `(KeyboardInterrupt, SystemExit)` first — keep that pattern if you must catch broadly.
+- Background threads must hand results to the UI with `wx.CallAfter`; threads that should stop on exit expose
+  `.stop()`. Saveddata writes from threads go through `sd_lock`.
+- `fit.modules` is a `HandledModuleList` with empty "dummy" modules in free slots; `fill()`/`clearTail()`
+  manage them — positions are indices into this list (commands rely on stable positions).
+- After changing a fit outside the command path you must `flush` → `recalc` → `fill` → `commit` and post
+  `FitChanged`, or the GUI shows stale stats.
+- Mutated (abyssal) items: `MutatedMixin`, `getItemWithBaseItemAttribute` expunges items from the session so
+  each mutation gets its own object.
+- `eos/effects.py` is huge: grep for `class Effect<ID>` rather than reading it; look up effect IDs/names in
+  `eve.db` (`dgmeffects`) or `staticdata/`.
+- `_development/` holds old pytest fixtures/helpers (they build their own in-memory engines).
