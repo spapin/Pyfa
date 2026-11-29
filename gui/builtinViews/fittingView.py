@@ -44,7 +44,7 @@ from gui.utils.dark import isDark
 from service.fit import Fit
 from service.market import Market
 from service.settings import MarketPriceSettings
-from config import slotColorMap, slotColorMapDark, errColor, errColorDark
+from gui.utils.slotColors import slotColorMap, slotColorMapDark, errColor, errColorDark
 from service.fitOps import getSimilarModPositions
 
 pyfalog = Logger(__name__)

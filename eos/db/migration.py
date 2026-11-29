@@ -2,7 +2,6 @@ from logbook import Logger
 import shutil
 import time
 
-import config
 from . import migrations
 
 pyfalog = Logger(__name__)
@@ -52,7 +51,8 @@ def getAppVersion():
     return migrations.appVersion
 
 
-def update(saveddata_engine):
+def update(saveddata_engine, dbPath=None, backupDir=None):
+    """Bring saveddata schema up to date; the DB file at dbPath is backed up into backupDir first"""
     dbVersion = getVersion(saveddata_engine)
     appVersion = getAppVersion()
 
@@ -61,13 +61,14 @@ def update(saveddata_engine):
 
     if dbVersion < appVersion:
         # Automatically backup database
-        toFile = "%s/saveddata_migration_%d-%d_%s.db" % (
-            config.savePath,
-            dbVersion,
-            appVersion,
-            time.strftime("%Y%m%d_%H%M%S"))
+        if dbPath is not None and backupDir is not None:
+            toFile = "%s/saveddata_migration_%d-%d_%s.db" % (
+                backupDir,
+                dbVersion,
+                appVersion,
+                time.strftime("%Y%m%d_%H%M%S"))
 
-        shutil.copyfile(config.saveDB, toFile)
+            shutil.copyfile(dbPath, toFile)
 
         with saveddata_engine.connect() as connection:
             wrapped = _MigrationConnection(connection)

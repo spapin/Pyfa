@@ -15,20 +15,10 @@ permissions:
 jobs:
   checks:
     name: Import layering & tests
-    # same base as the AppImage build, for which the binary wx wheel is made
-    runs-on: ubuntu-22.04
+    # Engine, services and tests don't use wx (tests/test_layering.py), so nothing GUI-related is installed
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-
-      - name: Install system packages
-        run: |
-          sudo apt-get update
-          sudo DEBIAN_FRONTEND=noninteractive apt-get -y install \
-            xvfb \
-            libgtk-3-0 libsdl2-2.0-0 libwebkit2gtk-4.0-37 \
-            libgstreamer1.0-0 libgstreamer-plugins-base1.0-0 \
-            libnotify4 libtiff5 libjpeg-turbo8 libpcre2-32-0 \
-            libsm6 libxtst6 libxxf86vm1 libcurl4 libegl1 libgl1
 
       - uses: astral-sh/setup-uv@v10.2.0
         with:
@@ -36,7 +26,7 @@ jobs:
           cache-dependency-glob: uv.lock
 
       - name: Install dependencies
-        run: uv sync --frozen --no-default-groups --group dev --group wx-binary
+        run: uv sync --frozen --no-default-groups --group dev
 
       - name: Import layering
         run: uv run --no-sync lint-imports
@@ -45,5 +35,4 @@ jobs:
         run: uv run --no-sync python -B db_update.py
 
       - name: Tests
-        # wx needs a display even though no window is shown
-        run: xvfb-run -a uv run --no-sync pytest -q
+        run: uv run --no-sync pytest -q

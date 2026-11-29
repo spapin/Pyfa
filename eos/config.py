@@ -31,6 +31,16 @@ def set_lang(i18n_lang):
     global lang
     lang = translation_mapping.get(i18n_lang, translation_mapping.get("en"))
 
+
+def configure(settings=None, lang=None):
+    """Engine options (see `settings` defaults below) and gamedata text language (two-letter code)"""
+    if settings is not None:
+        # parameter shadows the module-level `settings` it replaces
+        globals()['settings'] = settings
+    if lang is not None:
+        set_lang(lang)
+
+
 pyfalog.debug("Gamedata connection string: {0}", gamedata_connectionstring)
 
 if istravis is True or hasattr(sys, '_called_from_test'):

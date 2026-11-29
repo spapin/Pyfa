@@ -96,9 +96,6 @@ type = "forbidden"
 source_modules = ["eos"]
 forbidden_modules = ["service", "gui", "graphs", "config"]
 allow_indirect_imports = true
-ignore_imports = [
-    "eos.db.migration -> config",  # phase 5: pass backup path in
-]
 
 [[tool.importlinter.contracts]]
 id = "service-no-gui"

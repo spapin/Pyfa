@@ -36,7 +36,7 @@ if config.saveDB and os.path.isfile(config.saveDB):
     # If database exists, run migration after init'd database
     pyfalog.debug("Run database migration.")
     db.saveddata_meta.create_all(db.saveddata_engine)
-    migration.update(db.saveddata_engine)
+    migration.update(db.saveddata_engine, dbPath=config.saveDB, backupDir=config.savePath)
 
     # Finds and fixes database corruption issues.
     pyfalog.debug("Starting database validation.")

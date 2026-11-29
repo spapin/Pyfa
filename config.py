@@ -1,12 +1,10 @@
 import os
 import sys
 import yaml
-import wx
 
 from logbook import CRITICAL, DEBUG, ERROR, FingersCrossedHandler, INFO, Logger, NestedSetup, NullHandler, \
     StreamHandler, TimedRotatingFileHandler, WARNING
 import hashlib
-from eos.const import FittingSlot
 
 from cryptography.fernet import Fernet
 from collections import namedtuple
@@ -67,20 +65,6 @@ LOGLEVEL_MAP = {
 CATALOG = 'lang'
 
 
-slotColorMapDark = {
-    FittingSlot.LOW: wx.Colour(44, 36, 19),  # yellow = low slots 24/13
-    FittingSlot.MED: wx.Colour(28, 39, 51),  # blue   = mid slots 8.1/9.5
-    FittingSlot.HIGH: wx.Colour(53, 31, 34),  # red    = high slots 6.5/11.5
-    FittingSlot.RIG: '',
-    FittingSlot.SUBSYSTEM: ''}
-errColorDark = wx.Colour(70, 20, 20)
-slotColorMap = {
-    FittingSlot.LOW: wx.Colour(250, 235, 204),  # yellow = low slots
-    FittingSlot.MED: wx.Colour(188, 215, 241),  # blue   = mid slots
-    FittingSlot.HIGH: wx.Colour(235, 204, 209),  # red    = high slots
-    FittingSlot.RIG: '',
-    FittingSlot.SUBSYSTEM: ''}
-errColor = wx.Colour(204, 51, 51)
 
 
 def getClientSecret():
@@ -217,14 +201,13 @@ def defPaths(customSavePath=None):
 
     # initialize the settings
     from service.settings import EOSSettings, LocaleSettings
-    eos.config.settings = EOSSettings.getInstance().EOSSettings  # this is kind of confusing, but whatever
-
-    # set language, taking the passed argument or falling back to what's saved in the settings
     localeSettings = LocaleSettings.getInstance()
+    # set language, taking the passed argument or falling back to what's saved in the settings
     language = language or localeSettings.get('locale')
 
-    # sets the lang for eos, using the mapped language.
-    eos.config.set_lang(localeSettings.get_eos_locale())
+    # Engine settings and the language of gamedata texts (mapped from the GUI language)
+    eos.config.configure(settings=EOSSettings.getInstance().EOSSettings, lang=localeSettings.get_eos_locale())
+    # Databases are opened explicitly with eos.db.init() (pyfa.py, db_update.py, tests), not by importing eos.db
 
 def defLogging():
     global debug

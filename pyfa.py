@@ -125,8 +125,9 @@ if __name__ == "__main__":
         if db_needs_update() is True:
             update_db()
 
-        # Lets get to the good stuff, shall we?
+        # Lets get to the good stuff, shall we? Databases are opened only after the gamedata DB is up to date
         import eos.db
+        eos.db.init()
         import eos.events  # todo: move this to eos initialization?
 
         # noinspection PyUnresolvedReferences

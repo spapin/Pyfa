@@ -30,7 +30,7 @@ engine (`eos`) that reproduces in-game stat calculations. GPLv3 (eos itself is L
 ## Layering (top → bottom)
 
 ```
-pyfa.py ─ config.py (global mutable config: paths, cipher, logging, wx colours)
+pyfa.py ─ config.py (bootstrap: paths, cipher, logging, eos options; no wx)
   gui/        wx views, context menus, columns, dialogs; GUI undo/redo commands (gui/fitCommands/gui)
   graphs/     graphs/gui (wx, matplotlib) over graphs/data/<graph>/{graph,getter,calc,cache}.py (no GUI)
   service/    singletons (`X.getInstance()`): Fit, Market, Character, Price, Port, Esi, Settings…;
@@ -53,12 +53,18 @@ Don't add upward imports.
 ## Startup sequence (pyfa.py)
 
 `version_precheck()` → set `config.*` from CLI → `config.defPaths()` (paths, `.secret` Fernet key, sets
-`eos.config` connection strings, loads settings + locale) → `config.defLogging()` → `db_update` if needed →
-`import eos.db` (**creates engines and runs queries at import time**) → `import eos.events` (modified-date
-listeners) → `import service.prefetch` (saveddata migration + default data) → `create_all` → `PyfaApp` →
-`applyTheme` → `MainFrame` → ESI token validation thread → `MainLoop` → stop threads with `.stop()`.
+`eos.config` connection strings + `eos.config.configure(settings, lang)`, loads settings + locale) →
+`config.defLogging()` → `db_update.update_db()` if needed (calls `eos.db.init()` itself after deleting the old
+file) → `eos.db.init()` (opens databases; idempotent) → `import eos.events` (modified-date listeners) →
+`import service.prefetch` (saveddata migration + default data, **at import**) → `create_all` → `PyfaApp`
+(`gui/__init__` installs translator + main-thread dispatcher; `gui/app` the language provider) → `applyTheme` →
+`MainFrame` → ESI token validation thread → `MainLoop` → stop threads with `.stop()`.
 
-Import order matters: anything importing `eos.db` before `config.defPaths()` binds to the wrong DB path.
+Importing `eos.db` has no side effects (sessions exist unbound, `init()` binds them). Still: run
+`config.defPaths()` before importing `eos.db` (gamedata query caching is chosen from `eos.config` at import),
+and never `init()` before `update_db()` — an open connection keeps Windows from replacing `eve.db`. Scripts
+and tests: `config.defPaths(dir)` → `import eos.db; eos.db.init()` → (optionally) `import service.prefetch`.
+A running pyfa instance (e.g. started from the IDE) holds `eve.db` open too.
 
 ## eos — the engine
 

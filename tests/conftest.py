@@ -1,10 +1,10 @@
 """
 Test bootstrap: isolated user data in a temporary folder and the real gamedata DB (eve.db, build it with
-db_update.py first). Engine and services don't need the GUI; a hidden wx app is still created because
-config.py builds wx colours (plans/layering-cleanup.md phase 5).
+db_update.py first). Engine and services don't need the GUI nor wx (tests/test_layering.py checks that), so
+tests run headless.
 
-Order matters (see plans/layering-cleanup.md, phase 5): config.defPaths() has to run before anything
-imports eos.db, which creates database engines at import time.
+config.defPaths() runs before eos.db is imported: it sets eos.config options (gamedata query caching) which
+eos.db modules read at import. Databases are opened by eos.db.init().
 """
 import atexit
 import os
@@ -26,10 +26,6 @@ import logbook  # noqa: E402
 # Keep test output clean; pyfa logs a lot at debug level
 logbook.NullHandler().push_application()
 
-import wx  # noqa: E402
-
-_wxApp = wx.App(False)
-
 _saveDir = tempfile.mkdtemp(prefix='pyfa-tests-')
 atexit.register(shutil.rmtree, _saveDir, ignore_errors=True)
 
@@ -38,6 +34,9 @@ import config  # noqa: E402
 config.defPaths(_saveDir)
 
 import eos.db  # noqa: E402
+
+eos.db.init()
+
 import eos.events  # noqa: E402, F401
 import service.prefetch  # noqa: E402, F401
 

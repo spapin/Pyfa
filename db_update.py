@@ -94,6 +94,9 @@ def update_db():
     import eos.config
     from eos.const import SYNCHRONIZER_SETS
 
+    # Only now: an already opened connection would have kept the old file from being removed on Windows
+    eos.db.init()
+
     # Create the database tables
     eos.db.gamedata_meta.create_all(eos.db.gamedata_engine)
 
