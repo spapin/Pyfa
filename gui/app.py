@@ -7,6 +7,16 @@ pyfalog = Logger(__name__)
 from service.settings import LocaleSettings
 
 
+def availableLanguages():
+    """Languages which have a translation catalog. Requires the app to be initialized (wx.Translations)"""
+    pyfalog.info(f'using "{config.CATALOG}" to fetch languages, relatively base path "{os.getcwd()}"')
+    return {x: wx.Locale.FindLanguageInfo(x) for x in wx.Translations.Get().GetAvailableTranslations(config.CATALOG)}
+
+
+# Settings validate / list languages through this hook, as only the GUI knows translation catalogs
+LocaleSettings.languagesProvider = availableLanguages
+
+
 class PyfaApp(wx.App):
     def OnInit(self):
         """

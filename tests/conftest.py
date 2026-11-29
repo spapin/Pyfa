@@ -1,6 +1,7 @@
 """
-Test bootstrap: isolated user data in a temporary folder, the real gamedata DB (eve.db, build it with
-db_update.py first), and a hidden wx app so that modules which still depend on wx can be imported.
+Test bootstrap: isolated user data in a temporary folder and the real gamedata DB (eve.db, build it with
+db_update.py first). Engine and services don't need the GUI; a hidden wx app is still created because
+config.py builds wx colours (plans/layering-cleanup.md phase 5).
 
 Order matters (see plans/layering-cleanup.md, phase 5): config.defPaths() has to run before anything
 imports eos.db, which creates database engines at import time.
@@ -41,10 +42,6 @@ import eos.events  # noqa: E402, F401
 import service.prefetch  # noqa: E402, F401
 
 eos.db.saveddata_meta.create_all(eos.db.saveddata_engine)
-
-# service.fit -> service.character -> service.esi -> gui.mainFrame -> ... -> service.fit import cycle has to be
-# entered from the GUI side, like the app does it (removed in plans/layering-cleanup.md phase 4)
-import gui.mainFrame  # noqa: E402, F401
 
 # Legacy tests rely on fixtures which no longer exist
 collect_ignore = ['test_modules', 'test_locale', 'test_unread_desc.py']

@@ -24,7 +24,6 @@ import urllib.error
 import urllib.parse
 import json
 from collections import namedtuple
-import wx
 
 from logbook import Logger
 
@@ -598,11 +597,13 @@ class LocaleSettings:
             return None
         return self.progress_data.get(lang)
 
+    # Installed by the GUI (gui/app.py), which knows the translation catalogs: () -> {language code: language info}
+    languagesProvider = None
+
     @classmethod
     def supported_languages(cls):
-        """Requires the application to be initialized, otherwise wx.Translation isn't set."""
-        pyfalog.info(f'using "{config.CATALOG}" to fetch languages, relatively base path "{os.getcwd()}"')
-        return {x: wx.Locale.FindLanguageInfo(x) for x in wx.Translations.Get().GetAvailableTranslations(config.CATALOG)}
+        """Languages with translations; empty until the GUI provides them (see languagesProvider)"""
+        return cls.languagesProvider() if cls.languagesProvider is not None else {}
 
     def get(self, key):
         """gets the raw value fo the setting"""

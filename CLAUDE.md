@@ -41,10 +41,14 @@ pyfa.py ─ config.py (global mutable config: paths, cipher, logging, wx colours
 ```
 
 Cleanup plan with measured leaks and progress: `plans/layering-cleanup.md`. Rules are enforced by
-`lint-imports`; remaining allowlisted leaks: `service/esi.py` → `gui.*`, services using `wx` (`wx.CallAfter`,
-per-fit `wx.CommandProcessor` in `service/fit.py`), `eos/db/migration.py` → root `config`. `config.py` imports
-`wx` and `eos.const` (not covered by the contracts), `eos/modifiedAttributeDict.py` imports `eos.db` queries.
-Non-GUI code translates with `from utils.i18n import _t` (never `wx.GetTranslation`). Don't add upward imports.
+`lint-imports`; services and graph data import neither `gui` nor `wx` (only `service/prereqsCheck.py`, by
+design). Remaining leaks: `eos/db/migration.py` → root `config` (allowlisted); `config.py` imports `wx` and
+`eos.const` (not covered by the contracts); `eos/modifiedAttributeDict.py` imports `eos.db` queries.
+Below the GUI: translate with `from utils.i18n import _t`; deliver worker-thread results with
+`utils.events.runOnMainThread(fn, ...)`; announce things the GUI must react to with a `utils.events.Signal`
+(e.g. `Fit.fitDeleted`, `Esi.loggedIn` / `loggedOut`) that the GUI connects to. `gui/__init__.py` plugs wx into
+both hooks (`wx.GetTranslation`, `wx.CallAfter`); `gui/app.py` provides `LocaleSettings.languagesProvider`.
+Don't add upward imports.
 
 ## Startup sequence (pyfa.py)
 
@@ -119,9 +123,9 @@ Import order matters: anything importing `eos.db` before `config.defPaths()` bin
   `Esi`, `DamagePattern`, `TargetProfile`, `ImplantSets`, `Attribute`, `Ammo`, settings classes.
 - `service/fit.py::Fit`: `getFit(fitID)` (loads, recalcs projected fits, `fill()`s dummy slots, validates
   states), `recalc(fit)` (`fit.clear()` + `calculateModifiedAttributes()`), `fill`, `switchFit`, `newFit`,
-  `copyFit` (deepcopy), `deleteFit`, `checkStates`, `getCommandProcessor(fitID)` (per-fit wx undo stack, 100 deep).
-  `DeferRecalc` monkeypatches `recalc` to batch.
-- `service/market.py`: item/group/market-tree lookups, search (worker thread + `wx.CallAfter` callback),
+  `copyFit` (deepcopy), `deleteFit` (emits `Fit.fitDeleted`), `checkStates`, `commitChanges` / `commit`.
+  Per-fit wx undo stacks (100 deep) live in `gui/fitCommands/undoStacks.py` (`MainFrame.command`).
+- `service/market.py`: item/group/market-tree lookups, search (worker thread, callback via `runOnMainThread`),
   ship browser worker, recently used. `service/price.py` + `service/marketSources/*`: price fetching thread.
 - Prices: `Item.price` → saveddata `eos/saveddata/price.py::Price` (valid 24h, failed fetches retried after
   4h/15min). `Price.getPrices(items, cb)` queues a fetch on `PriceWorkerThread` (skips still-valid prices);
@@ -134,7 +138,8 @@ Import order matters: anything importing `eos.db` before `config.defPaths()` bin
   `esi.py` (JSON), `xml.py` (EVE XML), `muta.py` (mutated items), `multibuy.py`, `efs.py` (stats JSON),
   `shipstats.py`.
 - `service/esi.py`, `esiAccess.py`, `server.py`: EVE SSO (PKCE, local callback server) and ESI fittings/skills.
-  Tokens encrypted with `config.cipher`.
+  Tokens encrypted with `config.cipher`. Login UI is `gui.ssoLogin.runSsoLogin()` (dialog → `Esi.completeLogin`);
+  results come back as `Esi.loggedIn/loggedOut` signals, which `MainFrame` turns into `GE.SsoLogin/SsoLogout`.
 - `service/settings.py`: settings persisted as **pickled dicts** in the save dir (`SettingsProvider`), one class
   per area (`NetworkSettings`, `StatViewSettings`, `ContextMenuSettings`, `EOSSettings`, `GraphSettings`,
   `LocaleSettings`, `ThemeSettings`…). Add new keys to the class's defaults dict.
@@ -212,7 +217,8 @@ subclasses), optional `calc/` and `cache/`. GUI in `graphs/gui/` (matplotlib can
 - camelCase methods/attributes (legacy, keep consistent within a file); 4-space indent; 120 cols; logbook
   `pyfalog = Logger(__name__)` with `{}`-style lazy args.
 - Catch-all handlers re-raise `(KeyboardInterrupt, SystemExit)` first — keep that pattern if you must catch broadly.
-- Background threads must hand results to the UI with `wx.CallAfter`; threads that should stop on exit expose
+- Background threads hand results to the UI with `runOnMainThread` (services) / `wx.CallAfter` (GUI); threads
+  that should stop on exit expose
   `.stop()`. Saveddata writes from threads go through `sd_lock`.
 - `fit.modules` is a `HandledModuleList` with empty "dummy" modules in free slots; `fill()`/`clearTail()`
   manage them — positions are indices into this list (commands rely on stable positions).

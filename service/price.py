@@ -24,7 +24,7 @@ import timeit
 from itertools import chain
 
 import math
-import wx
+from utils.events import runOnMainThread
 from logbook import Logger
 
 from eos import db
@@ -261,7 +261,7 @@ class PriceWorkerThread(threading.Thread):
             if len(requests) > 0:
                 Price.fetchPrices(requests, fetchTimeout, validityOverride)
 
-            wx.CallAfter(callback)
+            runOnMainThread(callback)
             queue.task_done()
 
             # After we fetch prices, go through the list of waiting items and call their callbacks
@@ -269,7 +269,7 @@ class PriceWorkerThread(threading.Thread):
                 callbacks = self.wait.pop(price.typeID, None)
                 if callbacks:
                     for callback in callbacks:
-                        wx.CallAfter(callback)
+                        runOnMainThread(callback)
 
     def trigger(self, prices, callbacks, fetchTimeout, validityOverride):
         self.queue.put((callbacks, prices, fetchTimeout, validityOverride))

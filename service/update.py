@@ -22,8 +22,7 @@ import threading
 
 # noinspection PyPackageRequirements
 import dateutil.parser
-# noinspection PyPackageRequirements
-import wx
+from utils.events import runOnMainThread
 from logbook import Logger
 from packaging.version import Version
 
@@ -81,7 +80,7 @@ class CheckUpdateThread(threading.Thread):
                     break
 
                 if rVersion > cVersion:
-                    wx.CallAfter(self.callback, release, rVersion)
+                    runOnMainThread(self.callback, release, rVersion)
                     break
 
         except (KeyboardInterrupt, SystemExit):

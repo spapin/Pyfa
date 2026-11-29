@@ -5,8 +5,11 @@ import gui.globalEvents as GE
 import config
 import time
 
+from logbook import Logger
+
 from service.settings import EsiSettings
 
+pyfalog = Logger(__name__)
 _t = wx.GetTranslation
 
 
@@ -92,3 +95,25 @@ class SsoLogin(wx.Dialog):
             self.Unbind(wx.EVT_WINDOW_DESTROY, handler=self.OnDestroy)
         self.sEsi.stopServer()
         event.Skip()
+
+
+def runSsoLogin():
+    """Log a character in through EVE SSO: show the login dialog and hand its result to the ESI service"""
+    from service.esi import Esi
+    from service.esiAccess import APIException, GenericSsoError
+    sEsi = Esi.getInstance()
+    with SsoLogin(sEsi.server_base, sEsi.startsLoginServer) as dlg:
+        if dlg.ShowModal() != wx.ID_OK:
+            return
+        try:
+            sEsi.completeLogin(dlg.ssoInfoCtrl.Value)
+        except GenericSsoError as ex:
+            pyfalog.error(ex)
+            with wx.MessageDialog(
+                    gui.mainFrame.MainFrame.getInstance(), str(ex), _t("SSO Error"), wx.OK | wx.ICON_ERROR
+            ) as errorDlg:
+                errorDlg.ShowModal()
+        except APIException as ex:
+            pyfalog.error(ex)
+            from gui.esiFittings import ESIExceptionHandler
+            ESIExceptionHandler(ex)

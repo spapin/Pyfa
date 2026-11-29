@@ -66,6 +66,7 @@ from gui.utils.progressHelper import ProgressHelper
 from service.character import Character
 from service.esi import Esi
 from service.fit import Fit
+from gui.fitCommands.undoStacks import getCommandProcessor
 from service.port import Port
 from service.price import Price
 from service.settings import HTMLExportSettings, SettingsProvider
@@ -234,13 +235,17 @@ class MainFrame(wx.Frame):
         self.sUpdate.CheckUpdate(self.ShowUpdateBox)
 
         self.Bind(GE.EVT_SSO_LOGIN, self.onSSOLogin)
+        # The ESI service only announces logins / logouts; turn them into GUI events. They may come from the SSO
+        # callback server's thread, wx.PostEvent is safe to call from there
+        Esi.loggedIn.connect(lambda character: wx.PostEvent(self, GE.SsoLogin(character=character)))
+        Esi.loggedOut.connect(lambda charID: wx.PostEvent(self, GE.SsoLogout(charID=charID)))
 
     @property
     def command(self) -> wx.CommandProcessor:
-        return Fit.getCommandProcessor(self.getActiveFit())
+        return getCommandProcessor(self.getActiveFit())
 
     def getCommandForFit(self, fitID) -> wx.CommandProcessor:
-        return Fit.getCommandProcessor(fitID)
+        return getCommandProcessor(fitID)
 
     def ShowUpdateBox(self, release, version):
         # This runs right after startup, so any failure here must not be able

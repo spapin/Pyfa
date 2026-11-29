@@ -28,8 +28,7 @@ from xml.etree import ElementTree
 from xml.dom import minidom
 import gzip
 
-# noinspection PyPackageRequirements
-import wx
+from utils.events import runOnMainThread
 from utils.i18n import _t
 
 import config
@@ -97,7 +96,7 @@ class CharacterImportThread(threading.Thread):
                 pyfalog.error(e)
                 continue
 
-        wx.CallAfter(self.callback)
+        runOnMainThread(self.callback)
 
     def stop(self):
         self.running = False
@@ -132,7 +131,7 @@ class SkillBackupThread(threading.Thread):
                 with open(path, mode='w', encoding='utf-8') as backupFile:
                     backupFile.write(backupData)
 
-        wx.CallAfter(self.callback)
+        runOnMainThread(self.callback)
 
     def stop(self):
         self.running = False
@@ -386,7 +385,7 @@ class Character:
 
     def apiFetchCallback(self, guiCallback, e=None):
         eos.db.commit()
-        wx.CallAfter(guiCallback, e)
+        runOnMainThread(guiCallback, e)
 
     @staticmethod
     def apiUpdateCharSheet(charID, skills, securitystatus):

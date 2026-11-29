@@ -489,11 +489,8 @@ class SsoCharacterMgmt(AuxiliaryFrame):
         self.lcCharacters.SetColumnWidth(2, wx.LIST_AUTOSIZE)
 
     def addChar(self, event):
-        try:
-            sEsi = Esi.getInstance()
-            sEsi.login()
-        except (KeyboardInterrupt, SystemExit):
-            raise
+        from gui.ssoLogin import runSsoLogin
+        runSsoLogin()
 
     def delChar(self, event):
         item = self.lcCharacters.GetFirstSelected()

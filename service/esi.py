@@ -1,6 +1,4 @@
-# noinspection PyPackageRequirements
-import wx
-from utils.i18n import _t
+from utils.events import Signal, runOnMainThread
 from logbook import Logger
 import threading
 import time
@@ -12,13 +10,10 @@ import re
 import eos.db
 from service.const import EsiLoginMethod, EsiSsoMode
 from eos.saveddata.ssocharacter import SsoCharacter
-from service.esiAccess import APIException, GenericSsoError
-import gui.globalEvents as GE
-from gui.ssoLogin import SsoLogin
+from service.esiAccess import GenericSsoError
 from service.server import StoppableHTTPServer, AuthHandler
 from service.settings import EsiSettings
 from service.esiAccess import EsiAccess
-import gui.mainFrame
 
 from requests import Session
 
@@ -45,7 +40,7 @@ class EsiTokenValidationThread(threading.Thread):
                     pyfalog.info(f"Token expired for {char.characterName}, attempting refresh")
                     try:
                         esi.refresh(char)
-                        wx.CallAfter(eos.db.save, char)
+                        runOnMainThread(eos.db.save, char)
                         pyfalog.info(f"Successfully refreshed token for {char.characterName}")
                     except Exception as e:
                         pyfalog.error(f"Failed to refresh token for {char.characterName}: {e}")
@@ -54,7 +49,7 @@ class EsiTokenValidationThread(threading.Thread):
                 pyfalog.error(f"Error validating ESI tokens: {e}")
             finally:
                 if self.callback:
-                    wx.CallAfter(self.callback)
+                    runOnMainThread(self.callback)
 
     def stop(self):
         self.running = False
@@ -62,6 +57,11 @@ class EsiTokenValidationThread(threading.Thread):
 
 class Esi(EsiAccess):
     _instance = None
+
+    # Emitted from whichever thread completed the action (the SSO callback server runs in its own thread):
+    # loggedIn(character=SsoCharacter), loggedOut(charID=int)
+    loggedIn = Signal('esi.loggedIn')
+    loggedOut = Signal('esi.loggedOut')
 
     @classmethod
     def getInstance(cls):
@@ -86,10 +86,6 @@ class Esi(EsiAccess):
         # so that we can easily hide them in the fitting browser
         self.fittings_deleted = set()
 
-        # need these here to post events
-        import gui.mainFrame  # put this here to avoid loop
-        self.mainFrame = gui.mainFrame.MainFrame.getInstance()
-
     def delSsoCharacter(self, id):
         char = eos.db.getSsoCharacter(id, config.getClientSecret())
 
@@ -99,7 +95,7 @@ class Esi(EsiAccess):
         for x in char.characters:
             x._Character__ssoCharacters.remove(char)
         eos.db.remove(char)
-        wx.PostEvent(self.mainFrame, GE.SsoLogout(charID=id))
+        Esi.loggedOut.emit(charID=id)
 
     def getSsoCharacters(self):
         chars = eos.db.getSsoCharacters(config.getClientSecret())
@@ -136,37 +132,25 @@ class Esi(EsiAccess):
         super().delFitting(char, fittingID)
         self.fittings_deleted.add(fittingID)
 
-    def login(self):
-        start_server = self.settings.get('loginMode') == EsiLoginMethod.SERVER and self.server_base.supports_auto_login
-        with gui.ssoLogin.SsoLogin(self.server_base, start_server) as dlg:
-            if dlg.ShowModal() == wx.ID_OK:
-                from gui.esiFittings import ESIExceptionHandler
+    @property
+    def startsLoginServer(self):
+        """Whether login should use the local callback server (instead of the user pasting the result)"""
+        return self.settings.get('loginMode') == EsiLoginMethod.SERVER and self.server_base.supports_auto_login
 
-                try:
-                    if self.server_name == "Serenity":
-                        s = re.search(r'(?<=code=)[a-zA-Z0-9\-_]*', dlg.ssoInfoCtrl.Value.strip())
-                        if s:
-                            # skip state verification and go directly through the auth code processing
-                            self.handleLogin(s.group(0))
-                        else:
-                            pass
-                            # todo: throw error
-                    else:
-                        self.handleServerRequest(json.loads(base64.b64decode(dlg.ssoInfoCtrl.Value.strip())))
-                except GenericSsoError as ex:
-                    pyfalog.error(ex)
-                    with wx.MessageDialog(
-                            self.mainFrame,
-                            str(ex),
-                            _t("SSO Error"),
-                            wx.OK | wx.ICON_ERROR
-                    ) as dlg:
-                        dlg.ShowModal()
-                except APIException as ex:
-                    pyfalog.error(ex)
-                    ESIExceptionHandler(ex)
-                    pass
-
+    def completeLogin(self, pastedText):
+        """
+        Finish a login from the text the user pasted after authenticating in the browser (the login dialog
+        is in gui.ssoLogin). Raises GenericSsoError / APIException on failure.
+        """
+        pastedText = pastedText.strip()
+        if self.server_name == "Serenity":
+            s = re.search(r'(?<=code=)[a-zA-Z0-9\-_]*', pastedText)
+            if s:
+                # skip state verification and go directly through the auth code processing
+                self.handleLogin(s.group(0))
+            # todo: report pasted text without code
+        else:
+            self.handleServerRequest(json.loads(base64.b64decode(pastedText)))
 
     def stopServer(self):
         pyfalog.debug("Stopping Server")
@@ -208,7 +192,7 @@ class Esi(EsiAccess):
         Esi.update_token(currentCharacter, auth_response)
 
         eos.db.save(currentCharacter)
-        wx.PostEvent(self.mainFrame, GE.SsoLogin(character=currentCharacter))
+        Esi.loggedIn.emit(character=currentCharacter)
 
     # get (endpoint, char, data?)
 

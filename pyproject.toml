@@ -107,12 +107,6 @@ type = "forbidden"
 source_modules = ["service"]
 forbidden_modules = ["gui", "graphs.gui"]
 allow_indirect_imports = true
-ignore_imports = [
-    "service.esi -> gui.esiFittings",  # phase 4
-    "service.esi -> gui.globalEvents",  # phase 4
-    "service.esi -> gui.mainFrame",  # phase 4
-    "service.esi -> gui.ssoLogin",  # phase 4
-]
 
 [[tool.importlinter.contracts]]
 id = "graph-data-no-gui"
@@ -139,13 +133,6 @@ forbidden_modules = ["wx"]
 allow_indirect_imports = true
 ignore_imports = [
     "service.prereqsCheck -> wx",  # permanent: startup check that wx is installed
-    "service.character -> wx",  # phase 1/4
-    "service.esi -> wx",  # phase 4
-    "service.fit -> wx",  # phase 4: undo stacks to GUI
-    "service.market -> wx",  # phase 1/4
-    "service.price -> wx",  # phase 4
-    "service.settings -> wx",  # phase 4: locale helpers to GUI
-    "service.update -> wx",  # phase 4
 ]
 
 [[tool.importlinter.contracts]]

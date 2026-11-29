@@ -860,8 +860,8 @@ class APIView(wx.Panel):
         sChar.apiFetch(char.ID, APIView.fetchCallback)
 
     def addCharacter(self, event):
-        sEsi = Esi.getInstance()
-        sEsi.login()
+        from gui.ssoLogin import runSsoLogin
+        runSsoLogin()
 
     def getActiveCharacter(self):
         selection = self.charChoice.GetCurrentSelection()

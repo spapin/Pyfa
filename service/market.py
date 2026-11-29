@@ -23,8 +23,7 @@ import threading
 from collections import OrderedDict, namedtuple
 from itertools import chain
 
-# noinspection PyPackageRequirements
-import wx
+from utils.events import runOnMainThread
 from utils.i18n import _t
 from logbook import Logger
 from sqlalchemy.sql import or_
@@ -82,7 +81,7 @@ class ShipBrowserWorkerThread(threading.Thread):
                     set_ = sMkt.getShipList(id_)
                     cache[id_] = set_
 
-                wx.CallAfter(callback, (id_, set_))
+                runOnMainThread(callback, (id_, set_))
             except (KeyboardInterrupt, SystemExit):
                 raise
             except Exception as e:
@@ -175,7 +174,7 @@ class SearchWorkerThread(threading.Thread):
             for item in all_results:
                 if sMkt.getPublicityByItem(item):
                     item_IDs.add(item.ID)
-            wx.CallAfter(callback, sorted(item_IDs))
+            runOnMainThread(callback, sorted(item_IDs))
 
     def scheduleSearch(self, text, callback, filterName=None):
         self.cv.acquire()

@@ -22,7 +22,6 @@ import datetime
 from time import time
 from weakref import WeakSet
 
-import wx
 from logbook import Logger
 
 import eos.db
@@ -35,6 +34,7 @@ from eos.saveddata.ship import Ship as es_Ship
 from service.character import Character
 from service.damagePattern import DamagePattern
 from service.settings import SettingsProvider
+from utils.events import Signal
 
 
 pyfalog = Logger(__name__)
@@ -42,7 +42,8 @@ pyfalog = Logger(__name__)
 
 class Fit:
     instance = None
-    processors = {}
+    # fitDeleted(fitID) - lets the GUI drop what it keeps per fit (undo history, tabs)
+    fitDeleted = Signal('fit.deleted')
 
     @classmethod
     def getInstance(cls):
@@ -210,21 +211,13 @@ class Fit:
                 refreshFits.add(booster.boosted_fit)
 
         eos.db.remove(fit)
-
-        if fitID in Fit.processors:
-            del Fit.processors[fitID]
+        Fit.fitDeleted.emit(fitID)
 
         pyfalog.debug("    Need to refresh {} fits: {}", len(refreshFits), refreshFits)
         for fit in refreshFits:
             eos.db.saveddata_session.refresh(fit)
 
         eos.db.saveddata_session.commit()
-
-    @classmethod
-    def getCommandProcessor(cls, fitID):
-        if fitID not in cls.processors:
-            cls.processors[fitID] = wx.CommandProcessor(maxCommands=100)
-        return cls.processors[fitID]
 
     @staticmethod
     def copyFit(fitID):
