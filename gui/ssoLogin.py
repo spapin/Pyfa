@@ -15,14 +15,21 @@ _t = wx.GetTranslation
 
 class SsoLogin(wx.Dialog):
 
-    def __init__(self, server: config.ApiServer, start_local_server=True):
+    def __init__(self, server: config.ApiServer, start_local_server=True, prompt=None):
+        """prompt: optional line shown on top, e.g. which character to pick on the EVE login page"""
         self.mainFrame = gui.mainFrame.MainFrame.getInstance()
         from service.esi import Esi
+        extraHeight = 30 if prompt else 0
         super().__init__(
                 self.mainFrame, id=wx.ID_ANY, title=_t("SSO Login"), style=wx.DEFAULT_DIALOG_STYLE,
-                size=wx.Size(450, 240) if "wxGTK" in wx.PlatformInfo else wx.Size(400, 240))
+                size=wx.Size(450, 240 + extraHeight) if "wxGTK" in wx.PlatformInfo else wx.Size(400, 240 + extraHeight))
 
         bSizer1 = wx.BoxSizer(wx.VERTICAL)
+
+        if prompt:
+            promptText = wx.StaticText(self, wx.ID_ANY, prompt)
+            promptText.SetFont(promptText.GetFont().Bold())
+            bSizer1.Add(promptText, 0, wx.LEFT | wx.RIGHT | wx.TOP | wx.EXPAND, 10)
 
         if start_local_server:
             text = wx.StaticText(self, wx.ID_ANY, _t("Waiting for character login through EVE Single Sign-On."))
@@ -97,23 +104,60 @@ class SsoLogin(wx.Dialog):
         event.Skip()
 
 
-def runSsoLogin():
-    """Log a character in through EVE SSO: show the login dialog and hand its result to the ESI service"""
+def runSsoLogin(prompt=None):
+    """
+    Log a character in through EVE SSO: show the login dialog and hand its result to the ESI service. Logging in
+    a character pyfa already has just renews its tokens. Returns the SsoCharacter which logged in, or None.
+    """
     from service.esi import Esi
     from service.esiAccess import APIException, GenericSsoError
     sEsi = Esi.getInstance()
-    with SsoLogin(sEsi.server_base, sEsi.startsLoginServer) as dlg:
-        if dlg.ShowModal() != wx.ID_OK:
-            return
-        try:
-            sEsi.completeLogin(dlg.ssoInfoCtrl.Value)
-        except GenericSsoError as ex:
-            pyfalog.error(ex)
-            with wx.MessageDialog(
-                    gui.mainFrame.MainFrame.getInstance(), str(ex), _t("SSO Error"), wx.OK | wx.ICON_ERROR
-            ) as errorDlg:
-                errorDlg.ShowModal()
-        except APIException as ex:
-            pyfalog.error(ex)
-            from gui.esiFittings import ESIExceptionHandler
-            ESIExceptionHandler(ex)
+    loggedIn = []
+
+    def onLoggedIn(character):
+        # May run on the SSO callback server's thread; only records the result
+        loggedIn.append(character)
+
+    Esi.loggedIn.connect(onLoggedIn)
+    try:
+        with SsoLogin(sEsi.server_base, sEsi.startsLoginServer, prompt=prompt) as dlg:
+            # Auto-login (local server) closes the dialog with "cancel" once the login came through
+            if dlg.ShowModal() == wx.ID_OK:
+                try:
+                    sEsi.completeLogin(dlg.ssoInfoCtrl.Value)
+                except GenericSsoError as ex:
+                    pyfalog.error(ex)
+                    with wx.MessageDialog(
+                            gui.mainFrame.MainFrame.getInstance(), str(ex), _t("SSO Error"), wx.OK | wx.ICON_ERROR
+                    ) as errorDlg:
+                        errorDlg.ShowModal()
+                except APIException as ex:
+                    pyfalog.error(ex)
+                    from gui.esiFittings import ESIExceptionHandler
+                    ESIExceptionHandler(ex)
+    finally:
+        Esi.loggedIn.disconnect(onLoggedIn)
+    return loggedIn[-1] if loggedIn else None
+
+
+def logInAgain(ssoChars):
+    """
+    Renew tokens of characters whose saved login stopped working: one login dialog per character, in a row (EVE
+    SSO always asks which character to log in, so each needs its own login). Stops when a dialog is cancelled.
+    Returns the characters which still need to log in.
+    """
+    from service.const import EsiTokenStatus
+    from service.esi import Esi
+    sEsi = Esi.getInstance()
+    total = len(ssoChars)
+    for index, char in enumerate(ssoChars, 1):
+        if sEsi.tokenStatus(char) == EsiTokenStatus.VALID:
+            # e.g. logged in while working on another character in this batch
+            continue
+        if total > 1:
+            prompt = _t("Log in as {name} ({index} of {total})").format(name=char.characterName, index=index, total=total)
+        else:
+            prompt = _t("Log in as {name}").format(name=char.characterName)
+        if runSsoLogin(prompt=prompt) is None:
+            break
+    return [char for char in ssoChars if sEsi.tokenStatus(char) != EsiTokenStatus.VALID]

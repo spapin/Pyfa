@@ -1,3 +1,5 @@
+import contextlib
+
 from utils.events import Signal, runOnMainThread
 from logbook import Logger
 import threading
@@ -7,10 +9,12 @@ import json
 import config
 import re
 
+from cryptography.fernet import InvalidToken
+
 import eos.db
-from service.const import EsiLoginMethod, EsiSsoMode
+from service.const import EsiLoginMethod, EsiSsoMode, EsiTokenStatus
 from eos.saveddata.ssocharacter import SsoCharacter
-from service.esiAccess import GenericSsoError
+from service.esiAccess import APIException, GenericSsoError
 from service.server import StoppableHTTPServer, AuthHandler
 from service.settings import EsiSettings
 from service.esiAccess import EsiAccess
@@ -21,16 +25,36 @@ from utils.singleton import Singleton
 pyfalog = Logger(__name__)
 
 
+def isLoginRequiredError(error):
+    """Whether a failed token refresh means the character has to log in again (vs. a transient failure)"""
+    # Stored refresh token can't be decrypted, e.g. the .secret key file was replaced
+    if isinstance(error, InvalidToken):
+        return True
+    if isinstance(error, APIException) and isinstance(error.response, dict):
+        message = str(error.response.get('error', ''))
+        return message in ('invalid_grant', 'invalid_token') or message.startswith('Token is not valid')
+    return False
+
+
 class EsiTokenValidationThread(threading.Thread):
-    def __init__(self, chars, callback=None):
+    """
+    Refreshes tokens of given characters in the background. With announce, emits
+    Esi.tokenValidationFinished(needLogin=[characters]) at the end.
+    """
+
+    def __init__(self, chars, announce=False, knownNeedLogin=()):
+        """knownNeedLogin: characters already known to need login (not refreshed again, but announced)"""
         threading.Thread.__init__(self)
         self.name = "EsiTokenValidation"
         self.chars = chars
-        self.callback = callback
+        self.announce = announce
+        self.knownNeedLogin = list(knownNeedLogin)
         self.running = True
 
     def run(self):
-        with config.logging_setup:
+        needLogin = list(self.knownNeedLogin)
+        # logging_setup only exists once config.defLogging() ran (not in tests / scripts)
+        with config.logging_setup or contextlib.nullcontext():
             try:
                 esi = Esi.getInstance()
 
@@ -45,26 +69,33 @@ class EsiTokenValidationThread(threading.Thread):
                         pyfalog.info(f"Successfully refreshed token for {char.characterName}")
                     except Exception as e:
                         pyfalog.error(f"Failed to refresh token for {char.characterName}: {e}")
+                        if esi.tokenStatus(char) == EsiTokenStatus.NEEDS_LOGIN:
+                            needLogin.append(char)
 
             except Exception as e:
                 pyfalog.error(f"Error validating ESI tokens: {e}")
             finally:
-                if self.callback:
-                    runOnMainThread(self.callback)
+                if self.announce and self.running:
+                    Esi.tokenValidationFinished.emit(needLogin=needLogin)
 
     def stop(self):
         self.running = False
 
 
 class Esi(EsiAccess, Singleton):
-    # Emitted from whichever thread completed the action (the SSO callback server runs in its own thread):
-    # loggedIn(character=SsoCharacter), loggedOut(charID=int)
+    # Emitted from whichever thread completed the action (the SSO callback server and token validation run in
+    # their own threads): loggedIn(character=SsoCharacter), loggedOut(charID=int),
+    # tokenStatusChanged(character=SsoCharacter, status=EsiTokenStatus),
+    # tokenValidationFinished(needLogin=[SsoCharacter]) - after the startup check
     loggedIn = Signal('esi.loggedIn')
     loggedOut = Signal('esi.loggedOut')
-
+    tokenStatusChanged = Signal('esi.tokenStatusChanged')
+    tokenValidationFinished = Signal('esi.tokenValidationFinished')
 
     def __init__(self):
         self.settings = EsiSettings.getInstance()
+        # {SsoCharacter ID: EsiTokenStatus}, learned from refresh attempts during this session
+        self._tokenStatus = {}
 
         super().__init__()
 
@@ -88,6 +119,7 @@ class Esi(EsiAccess, Singleton):
         for x in char.characters:
             x._Character__ssoCharacters.remove(char)
         eos.db.remove(char)
+        self._tokenStatus.pop(id, None)
         Esi.loggedOut.emit(charID=id)
 
     def getSsoCharacters(self):
@@ -98,6 +130,36 @@ class Esi(EsiAccess, Singleton):
         char = eos.db.getSsoCharacter(id, config.getClientSecret(), server)
         eos.db.commit()
         return char
+
+    # ---- Token status ----
+
+    def tokenStatus(self, ssoChar):
+        status = self._tokenStatus.get(ssoChar.ID)
+        if status is not None:
+            return status
+        return EsiTokenStatus.UNKNOWN if ssoChar.is_token_expired() else EsiTokenStatus.VALID
+
+    def charactersNeedingLogin(self):
+        return [char for char in self.getSsoCharacters() if self.tokenStatus(char) == EsiTokenStatus.NEEDS_LOGIN]
+
+    def _setTokenStatus(self, ssoChar, status):
+        if self._tokenStatus.get(ssoChar.ID) == status:
+            return
+        self._tokenStatus[ssoChar.ID] = status
+        Esi.tokenStatusChanged.emit(character=ssoChar, status=status)
+
+    def refresh(self, ssoChar):
+        """Refresh access token (also used before every ESI request), recording whether the character is usable"""
+        try:
+            if ssoChar.refreshToken is None:
+                raise GenericSsoError("No refresh token stored for {}".format(ssoChar.characterName))
+            result = super().refresh(ssoChar)
+        except Exception as e:
+            loginRequired = isLoginRequiredError(e) or ssoChar.refreshToken is None
+            self._setTokenStatus(ssoChar, EsiTokenStatus.NEEDS_LOGIN if loginRequired else EsiTokenStatus.ERROR)
+            raise
+        self._setTokenStatus(ssoChar, EsiTokenStatus.VALID)
+        return result
 
     def getSkills(self, id):
         char = self.getSsoCharacter(id)
@@ -185,6 +247,8 @@ class Esi(EsiAccess, Singleton):
         Esi.update_token(currentCharacter, auth_response)
 
         eos.db.save(currentCharacter)
+        # Logging in a character which already exists just renews its tokens
+        self._setTokenStatus(currentCharacter, EsiTokenStatus.VALID)
         Esi.loggedIn.emit(character=currentCharacter)
 
     # get (endpoint, char, data?)
@@ -207,18 +271,27 @@ class Esi(EsiAccess, Singleton):
 
         self.handleLogin(message['code'])
 
-    def startTokenValidation(self):
+    def startTokenValidation(self, announce=True):
+        """
+        Refresh expired tokens in the background, learning which characters need to log in again. With announce
+        (startup), Esi.tokenValidationFinished tells the result; quiet checks only update token statuses.
+        """
         expiredChars = []
+        knownNeedLogin = []
         for char in self.getSsoCharacters():
-            if char.is_token_expired():
+            if self.tokenStatus(char) == EsiTokenStatus.NEEDS_LOGIN:
+                knownNeedLogin.append(char)
+            elif char.is_token_expired():
                 expiredChars.append(char)
             else:
                 pyfalog.debug(f"Token valid for {char.characterName}")
 
         if not expiredChars:
+            if announce:
+                Esi.tokenValidationFinished.emit(needLogin=knownNeedLogin)
             return
 
         pyfalog.debug("Starting ESI token validation thread")
-        tokenValidationThread = EsiTokenValidationThread(expiredChars)
+        tokenValidationThread = EsiTokenValidationThread(expiredChars, announce=announce, knownNeedLogin=knownNeedLogin)
         tokenValidationThread.daemon = True
         tokenValidationThread.start()

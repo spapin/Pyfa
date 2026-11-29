@@ -38,6 +38,17 @@ class EsiSsoMode(IntEnum):
     CUSTOM = 1
 
 
+@unique
+class EsiTokenStatus(IntEnum):
+    """
+    Whether pyfa can still act for an SSO character
+    """
+    UNKNOWN = 0  # access token expired, refresh not attempted yet
+    VALID = 1
+    NEEDS_LOGIN = 2  # SSO refused the stored refresh token: character has to log in again
+    ERROR = 3  # refresh failed for another reason (network, SSO down); may work on a later try
+
+
 class EsiEndpoints(Enum):
     """
     Contains the endpoint paths for the ESI access

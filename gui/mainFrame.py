@@ -239,6 +239,8 @@ class MainFrame(wx.Frame):
         # callback server's thread, wx.PostEvent is safe to call from there
         Esi.loggedIn.connect(lambda character: wx.PostEvent(self, GE.SsoLogin(character=character)))
         Esi.loggedOut.connect(lambda charID: wx.PostEvent(self, GE.SsoLogout(charID=charID)))
+        # Startup token check (background thread) found characters whose saved login stopped working
+        Esi.tokenValidationFinished.connect(lambda needLogin: wx.CallAfter(self.offerLoginAgain, needLogin))
 
     @property
     def command(self) -> wx.CommandProcessor:
@@ -246,6 +248,23 @@ class MainFrame(wx.Frame):
 
     def getCommandForFit(self, fitID) -> wx.CommandProcessor:
         return getCommandProcessor(fitID)
+
+    def offerLoginAgain(self, needLogin):
+        """Tell which characters have to log in again and offer to do it right away, one after another"""
+        if not needLogin or not self:
+            return
+        names = "\n".join(char.characterName for char in needLogin)
+        with wx.MessageDialog(
+                self,
+                _t("The saved EVE login of these characters stopped working, they need to log in again:") +
+                "\n\n" + names,
+                _t("Characters Need to Log In"), wx.YES_NO | wx.ICON_INFORMATION
+        ) as dlg:
+            dlg.SetYesNoLabels(_t("Log In Now"), _t("Later"))
+            if dlg.ShowModal() != wx.ID_YES:
+                return
+        from gui.ssoLogin import logInAgain
+        logInAgain(needLogin)
 
     def ShowUpdateBox(self, release, version):
         # This runs right after startup, so any failure here must not be able

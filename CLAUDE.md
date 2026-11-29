@@ -148,6 +148,12 @@ A running pyfa instance (e.g. started from the IDE) holds `eve.db` open too.
 - `service/esi.py`, `esiAccess.py`, `server.py`: EVE SSO (PKCE, local callback server) and ESI fittings/skills.
   Tokens encrypted with `config.cipher`. Login UI is `gui.ssoLogin.runSsoLogin()` (dialog → `Esi.completeLogin`);
   results come back as `Esi.loggedIn/loggedOut` signals, which `MainFrame` turns into `GE.SsoLogin/SsoLogout`.
+  Token health: `Esi.refresh()` records `EsiTokenStatus` per character (`isLoginRequiredError`: `invalid_grant` /
+  `invalid_token` / undecryptable refresh token → NEEDS_LOGIN, anything else → ERROR) and emits
+  `Esi.tokenStatusChanged`; the startup check (`startTokenValidation`) emits `tokenValidationFinished(needLogin)`,
+  on which `MainFrame.offerLoginAgain` prompts. Logging in an existing character renews it in place (keeps links
+  to pyfa characters); `gui.ssoLogin.logInAgain(chars)` runs one login dialog per character ("Log in as X (i of n)").
+  "Manage Characters" (`SsoCharacterMgmt`) shows a Login status column with "Log In Again" / "Log In All Expired".
 - `service/settings.py`: settings persisted as **pickled dicts** in the save dir (`SettingsProvider`), one class
   per area (`NetworkSettings`, `StatViewSettings`, `ContextMenuSettings`, `EOSSettings`, `GraphSettings`,
   `LocaleSettings`, `ThemeSettings`…). Add new keys to the class's defaults dict.
