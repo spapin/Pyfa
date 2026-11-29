@@ -22,17 +22,10 @@ import eos.db
 from eos.db.saveddata.implant import Implant
 
 from service.market import Market
+from utils.singleton import Singleton
 
 
-class PrecalcedImplantSets:
-    instance = None
-
-    @classmethod
-    def getInstance(cls):
-        if cls.instance is None:
-            cls.instance = PrecalcedImplantSets()
-        return cls.instance
-
+class PrecalcedImplantSets(Singleton):
     @staticmethod
     def getImplantSets():
         return eos.db.getAllImplantSets()

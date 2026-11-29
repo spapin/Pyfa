@@ -29,6 +29,7 @@ from packaging.version import Version
 import config
 from service.network import Network
 from service.settings import UpdateSettings
+from utils.singleton import Singleton
 
 pyfalog = Logger(__name__)
 
@@ -98,17 +99,10 @@ class CheckUpdateThread(threading.Thread):
         self.running = False
 
 
-class Update:
-    instance = None
-
+class Update(Singleton):
     @staticmethod
     def CheckUpdate(callback):
         thread = CheckUpdateThread(callback)
         pyfalog.debug("Starting Check Update Thread.")
         thread.start()
 
-    @classmethod
-    def getInstance(cls):
-        if cls.instance is None:
-            cls.instance = Update()
-        return cls.instance

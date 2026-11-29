@@ -16,6 +16,7 @@ from service.settings import EsiSettings
 from service.esiAccess import EsiAccess
 
 from requests import Session
+from utils.singleton import Singleton
 
 pyfalog = Logger(__name__)
 
@@ -55,20 +56,12 @@ class EsiTokenValidationThread(threading.Thread):
         self.running = False
 
 
-class Esi(EsiAccess):
-    _instance = None
-
+class Esi(EsiAccess, Singleton):
     # Emitted from whichever thread completed the action (the SSO callback server runs in its own thread):
     # loggedIn(character=SsoCharacter), loggedOut(charID=int)
     loggedIn = Signal('esi.loggedIn')
     loggedOut = Signal('esi.loggedOut')
 
-    @classmethod
-    def getInstance(cls):
-        if cls._instance is None:
-            cls._instance = Esi()
-
-        return cls._instance
 
     def __init__(self):
         self.settings = EsiSettings.getInstance()

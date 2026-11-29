@@ -41,6 +41,7 @@ from service.port.multibuy import exportMultiBuy
 from service.port.shipstats import exportFitStats
 from service.port.xml import importXml, exportXml
 from service.port.muta import parseMutant, parseDynamicItemString, fetchDynamicItem
+from utils.singleton import Singleton
 
 
 pyfalog = Logger(__name__)
@@ -49,17 +50,10 @@ pyfalog = Logger(__name__)
 RE_XML_START = r'<\?xml\s+version="1.0"[^<>]*\?>'
 
 
-class Port:
+class Port(Singleton):
     """Service which houses all import/export format functions"""
-    instance = None
     __tag_replace_flag = True
 
-    @classmethod
-    def getInstance(cls):
-        if cls.instance is None:
-            cls.instance = Port()
-
-        return cls.instance
 
     @classmethod
     def set_tag_replace(cls, b):

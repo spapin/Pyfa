@@ -125,8 +125,10 @@ A running pyfa instance (e.g. started from the IDE) holds `eve.db` open too.
 
 ## service — application layer
 
-- Each service is a lazy singleton: `Fit.getInstance()`, `Market.getInstance()`, `Character`, `Price`, `Port`,
-  `Esi`, `DamagePattern`, `TargetProfile`, `ImplantSets`, `Attribute`, `Ammo`, settings classes.
+- Each service is a lazy singleton (`class X(Singleton)`, `utils/singleton.py`): `Fit.getInstance()`,
+  `Market.getInstance()`, `Character`, `Price`, `Port`, `Esi`, `DamagePattern`, `TargetProfile`, `ImplantSets`,
+  `Attribute`, `Ammo`, settings classes. Tests swap one with `with Market.override(fake): ...`; new code should
+  prefer constructor arguments over `getInstance()`.
 - `service/fit.py::Fit`: `getFit(fitID)` (loads, recalcs projected fits, `fill()`s dummy slots, validates
   states), `recalc(fit)` (`fit.clear()` + `calculateModifiedAttributes()`), `fill`, `switchFit`, `newFit`,
   `copyFit` (deepcopy), `deleteFit` (emits `Fit.fitDeleted`), `checkStates`, `commitChanges` / `commit`.

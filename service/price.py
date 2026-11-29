@@ -33,14 +33,13 @@ from eos.saveddata.price import PriceStatus
 from service.fit import Fit
 from service.market import Market
 from service.network import TimeoutError
+from utils.singleton import Singleton
 
 
 pyfalog = Logger(__name__)
 
 
-class Price:
-    instance = None
-
+class Price(Singleton):
     systemsList = {
         "Jita": 30000142,
         "Amarr": 30002187,
@@ -61,11 +60,6 @@ class Price:
     def register(cls, source):
         cls.sources[source.name] = source
 
-    @classmethod
-    def getInstance(cls):
-        if cls.instance is None:
-            cls.instance = Price()
-        return cls.instance
 
     @classmethod
     def fetchPrices(cls, prices, fetchTimeout, validityOverride):
@@ -237,10 +231,7 @@ class Price:
         self.getPrices(itemsToFetch, makeCheapMapCb, fetchTimeout=fetchTimeout, validityOverride=validityOverride)
 
 
-
-
 class PriceWorkerThread(threading.Thread):
-
     def __init__(self):
         threading.Thread.__init__(self)
         self.name = "PriceWorker"

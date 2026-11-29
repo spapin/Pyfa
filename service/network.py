@@ -24,6 +24,7 @@ from logbook import Logger
 
 import config
 from service.settings import NetworkSettings
+from utils.singleton import Singleton
 
 pyfalog = Logger(__name__)
 
@@ -53,7 +54,7 @@ class TimeoutError(Exception):
     pass
 
 
-class Network:
+class Network(Singleton):
     # Request constants - every request must supply this, as it is checked if
     # enabled or not via settings
     ENABLED = 1
@@ -61,14 +62,6 @@ class Network:
     PRICES = 4
     UPDATE = 8
 
-    _instance = None
-
-    @classmethod
-    def getInstance(cls):
-        if cls._instance is None:
-            cls._instance = Network()
-
-        return cls._instance
 
     def get(self, url, type, **kwargs):
         self.__networkAccessCheck(type)

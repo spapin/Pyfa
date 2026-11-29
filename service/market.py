@@ -37,6 +37,7 @@ from service import conversions
 from service.jargon import JargonLoader
 from service.settings import SettingsProvider
 from utils.cjk import isStringCjk
+from utils.singleton import Singleton
 
 pyfalog = Logger(__name__)
 
@@ -101,7 +102,6 @@ class ShipBrowserWorkerThread(threading.Thread):
 
 
 class SearchWorkerThread(threading.Thread):
-
     def __init__(self):
         threading.Thread.__init__(self)
         self.name = "SearchWorker"
@@ -245,9 +245,7 @@ class SearchWorkerThread(threading.Thread):
         return tokens
 
 
-class Market:
-    instance = None
-
+class Market(Singleton):
     def __init__(self):
 
         # Init recently used module storage
@@ -468,11 +466,6 @@ class Market:
         # Tell other threads that Market is at their service
         mktRdy.set()
 
-    @classmethod
-    def getInstance(cls):
-        if cls.instance is None:
-            cls.instance = Market()
-        return cls.instance
 
     @staticmethod
     def __makeRevDict(orig):

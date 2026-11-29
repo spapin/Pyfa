@@ -22,22 +22,14 @@ import copy
 
 import eos.db
 from eos.saveddata.damagePattern import DamagePattern as es_DamagePattern
+from utils.singleton import Singleton
 
 
 class ImportError(Exception):
     pass
 
 
-class DamagePattern:
-    instance = None
-
-    @classmethod
-    def getInstance(cls):
-        if cls.instance is None:
-            cls.instance = DamagePattern()
-
-        return cls.instance
-
+class DamagePattern(Singleton):
     @staticmethod
     def getUserDamagePatternList():
         return eos.db.getDamagePatternList()

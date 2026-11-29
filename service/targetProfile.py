@@ -21,22 +21,14 @@ import copy
 
 from eos import db
 from eos.saveddata.targetProfile import TargetProfile as es_TargetProfile
+from utils.singleton import Singleton
 
 
 class ImportError(Exception):
     pass
 
 
-class TargetProfile:
-    instance = None
-
-    @classmethod
-    def getInstance(cls):
-        if cls.instance is None:
-            cls.instance = TargetProfile()
-
-        return cls.instance
-
+class TargetProfile(Singleton):
     @staticmethod
     def getUserTargetProfileList():
         return db.getTargetProfileList()

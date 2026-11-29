@@ -30,16 +30,16 @@ from logbook import Logger
 import config
 import eos.config
 from service.const import GraphDpsDroneMode
+from utils.singleton import Singleton
 
 
 pyfalog = Logger(__name__)
 
 
-class SettingsProvider:
+class SettingsProvider(Singleton):
     if config.savePath:
         BASE_PATH = os.path.join(config.savePath, 'settings')
     settings = {}
-    _instance = None
 
     @classmethod
     def getBasePath(cls):
@@ -50,12 +50,6 @@ class SettingsProvider:
             os.makedirs(basePath, exist_ok=True)
         return basePath
 
-    @classmethod
-    def getInstance(cls):
-        if cls._instance is None:
-            cls._instance = SettingsProvider()
-
-        return cls._instance
 
     def __init__(self):
         if hasattr(self, 'BASE_PATH'):
@@ -146,20 +140,12 @@ class Settings:
         return list(self.info.items())
 
 
-class NetworkSettings:
-    _instance = None
-
+class NetworkSettings(Singleton):
     # constants for serviceNetworkDefaultSettings["mode"] parameter
     PROXY_MODE_NONE = 0  # 0 - No proxy
     PROXY_MODE_AUTODETECT = 1  # 1 - Auto-detected proxy settings
     PROXY_MODE_MANUAL = 2  # 2 - Manual proxy settings
 
-    @classmethod
-    def getInstance(cls):
-        if cls._instance is None:
-            cls._instance = NetworkSettings()
-
-        return cls._instance
 
     def __init__(self):
 
@@ -293,18 +279,11 @@ class NetworkSettings:
         return proxies
 
 
-class HTMLExportSettings:
+class HTMLExportSettings(Singleton):
     """
     Settings used by the HTML export feature.
     """
-    _instance = None
 
-    @classmethod
-    def getInstance(cls):
-        if cls._instance is None:
-            cls._instance = HTMLExportSettings()
-
-        return cls._instance
 
     def __init__(self):
         serviceHTMLExportDefaultSettings = {
@@ -329,18 +308,11 @@ class HTMLExportSettings:
         self.serviceHTMLExportSettings["path"] = path
 
 
-class UpdateSettings:
+class UpdateSettings(Singleton):
     """
     Settings used by update notification
     """
-    _instance = None
 
-    @classmethod
-    def getInstance(cls):
-        if cls._instance is None:
-            cls._instance = UpdateSettings()
-
-        return cls._instance
 
     def __init__(self):
         # Settings
@@ -360,16 +332,7 @@ class UpdateSettings:
         self.serviceUpdateSettings[type] = value
 
 
-class EsiSettings:
-    _instance = None
-
-    @classmethod
-    def getInstance(cls):
-        if cls._instance is None:
-            cls._instance = EsiSettings()
-
-        return cls._instance
-
+class EsiSettings(Singleton):
     def __init__(self):
         # SSO Mode:
         # 0 - pyfa.io
@@ -405,16 +368,7 @@ class EsiSettings:
         return config.supported_servers.keys()
 
 
-class StatViewSettings:
-    _instance = None
-
-    @classmethod
-    def getInstance(cls):
-        if cls._instance is None:
-            cls._instance = StatViewSettings()
-
-        return cls._instance
-
+class StatViewSettings(Singleton):
     def __init__(self):
         # mode
         # 0 - Do not show
@@ -443,16 +397,7 @@ class StatViewSettings:
         self.serviceStatViewDefaultSettings[type] = value
 
 
-class MarketPriceSettings:
-    _instance = None
-
-    @classmethod
-    def getInstance(cls):
-        if cls._instance is None:
-            cls._instance = MarketPriceSettings()
-
-        return cls._instance
-
+class MarketPriceSettings(Singleton):
     def __init__(self):
         # mode
         # 0 - Do not add to total
@@ -484,16 +429,7 @@ class MarketPriceSettings:
         self.PriceMenuDefaultSettings[type] = value
 
 
-class ContextMenuSettings:
-    _instance = None
-
-    @classmethod
-    def getInstance(cls):
-        if cls._instance is None:
-            cls._instance = ContextMenuSettings()
-
-        return cls._instance
-
+class ContextMenuSettings(Singleton):
     def __init__(self):
         # mode
         # 0 - Do not show
@@ -538,16 +474,7 @@ class EOSSettings:
             self.EOSSettings[type] = value
 
 
-class GraphSettings:
-
-    _instance = None
-
-    @classmethod
-    def getInstance(cls):
-        if cls._instance is None:
-            cls._instance = GraphSettings()
-        return cls._instance
-
+class GraphSettings(Singleton):
     def __init__(self):
         defaults = {
             'mobileDroneMode': GraphDpsDroneMode.auto,
@@ -566,8 +493,7 @@ class GraphSettings:
         self.settings[type] = value
 
 
-class LocaleSettings:
-    _instance = None
+class LocaleSettings(Singleton):
     DEFAULT = "en_US"
 
     defaults = {
@@ -584,11 +510,6 @@ class LocaleSettings:
         except FileNotFoundError:
             self.progress_data = {}
 
-    @classmethod
-    def getInstance(cls):
-        if cls._instance is None:
-            cls._instance = LocaleSettings()
-        return cls._instance
 
     def get_progress(self, lang):
         if not self.progress_data:
@@ -620,7 +541,7 @@ class LocaleSettings:
         self.settings[key] = value
 
 
-class ThemeSettings:
+class ThemeSettings(Singleton):
     """Which color theme the application should use.
 
     SYSTEM follows whatever the desktop reports via wxSystemAppearance; BRIGHT
@@ -628,7 +549,6 @@ class ThemeSettings:
     looking exactly as they did.
     """
 
-    _instance = None
 
     SYSTEM = 0
     BRIGHT = 1
@@ -641,11 +561,6 @@ class ThemeSettings:
     def __init__(self):
         self.settings = SettingsProvider.getInstance().getSettings('pyfaThemeSettings', self.defaults)
 
-    @classmethod
-    def getInstance(cls):
-        if cls._instance is None:
-            cls._instance = ThemeSettings()
-        return cls._instance
 
     def get(self, key):
         return self.settings[key]

@@ -23,22 +23,14 @@ import eos.db
 from service.market import Market
 from eos.saveddata.implant import Implant as es_Implant
 from eos.saveddata.implantSet import ImplantSet as es_ImplantSet
+from utils.singleton import Singleton
 
 
 class ImportError(Exception):
     pass
 
 
-class ImplantSets:
-    instance = None
-
-    @classmethod
-    def getInstance(cls):
-        if cls.instance is None:
-            cls.instance = ImplantSets()
-
-        return cls.instance
-
+class ImplantSets(Singleton):
     @staticmethod
     def getImplantSetList():
         return eos.db.getImplantSetList(None)

@@ -27,19 +27,10 @@ from eos.const import FittingHardpoint
 from eos.saveddata.module import Module
 from eos.utils.stats import DmgTypes
 from service.market import Market
+from utils.singleton import Singleton
 
 
-class Ammo:
-
-    instance = None
-
-    @classmethod
-    def getInstance(cls):
-        if cls.instance is None:
-            cls.instance = Ammo()
-
-        return cls.instance
-
+class Ammo(Singleton):
     @staticmethod
     def getModuleFlatAmmo(mod):
         sMkt = Market.getInstance()

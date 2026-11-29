@@ -35,22 +35,16 @@ from service.character import Character
 from service.damagePattern import DamagePattern
 from service.settings import SettingsProvider
 from utils.events import Signal
+from utils.singleton import Singleton
 
 
 pyfalog = Logger(__name__)
 
 
-class Fit:
-    instance = None
+class Fit(Singleton):
     # fitDeleted(fitID) - lets the GUI drop what it keeps per fit (undo history, tabs)
     fitDeleted = Signal('fit.deleted')
 
-    @classmethod
-    def getInstance(cls):
-        if cls.instance is None:
-            cls.instance = Fit()
-
-        return cls.instance
 
     def __init__(self):
         pyfalog.debug("Initialize Fit class")

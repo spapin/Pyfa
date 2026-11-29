@@ -40,11 +40,11 @@ from eos.saveddata.character import Character as es_Character, Skill
 from eos.saveddata.module import Module as es_Module
 from eos.const import FittingSlot as es_Slot
 from eos.saveddata.fighter import Fighter as es_Fighter
+from utils.singleton import Singleton
 
 pyfalog = Logger(__name__)
 
 class CharacterImportThread(threading.Thread):
-
     def __init__(self, paths, callback):
         threading.Thread.__init__(self)
         self.name = "CharacterImport"
@@ -137,16 +137,9 @@ class SkillBackupThread(threading.Thread):
         self.running = False
 
 
-class Character:
-    instance = None
+class Character(Singleton):
     skillReqsDict = {}
 
-    @classmethod
-    def getInstance(cls):
-        if cls.instance is None:
-            cls.instance = Character()
-
-        return cls.instance
 
     def __init__(self):
         # Simply initializes default characters in case they aren't in the database yet
@@ -487,7 +480,6 @@ class Character:
 
 
 class UpdateAPIThread(threading.Thread):
-
     def __init__(self, charID, callback):
         threading.Thread.__init__(self)
 

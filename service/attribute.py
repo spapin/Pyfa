@@ -18,18 +18,10 @@
 # =============================================================================
 
 import eos.db
+from utils.singleton import Singleton
 
 
-class Attribute:
-    instance = None
-
-    @classmethod
-    def getInstance(cls):
-        if cls.instance is None:
-            cls.instance = Attribute()
-
-        return cls.instance
-
+class Attribute(Singleton):
     @staticmethod
     def getAttributeInfo(identity):
         if isinstance(identity, (int, str)):
