@@ -74,6 +74,21 @@ class PFEsiPref(PreferenceView):
 
         mainSizer.Add(esiSizer, 0, wx.TOP | wx.RIGHT, 10)
 
+        skillSizer = wx.BoxSizer(wx.HORIZONTAL)
+        self.skillAutoRefresh = wx.CheckBox(panel, wx.ID_ANY, _t("Refresh skills of ESI characters when older than"))
+        self.skillAutoRefresh.SetToolTip(wx.ToolTip(_t(
+            "Checked after startup and every hour while pyfa runs; fits flown by updated characters are recalculated")))
+        self.skillAutoRefresh.SetValue(bool(self.settings.get("skillAutoRefresh")))
+        skillSizer.Add(self.skillAutoRefresh, 0, wx.ALL | wx.ALIGN_CENTER_VERTICAL, 5)
+        self.skillRefreshHours = wx.SpinCtrl(panel, wx.ID_ANY, min=1, max=24 * 14, initial=int(self.settings.get("skillAutoRefreshHours") or 24))
+        skillSizer.Add(self.skillRefreshHours, 0, wx.ALL | wx.ALIGN_CENTER_VERTICAL, 5)
+        skillSizer.Add(wx.StaticText(panel, wx.ID_ANY, _t("hours")), 0, wx.ALL | wx.ALIGN_CENTER_VERTICAL, 5)
+        mainSizer.Add(skillSizer, 0, wx.TOP | wx.RIGHT, 10)
+        self.skillAutoRefresh.Bind(wx.EVT_CHECKBOX, lambda event: self.settings.set(
+            "skillAutoRefresh", self.skillAutoRefresh.GetValue()))
+        self.skillRefreshHours.Bind(wx.EVT_SPINCTRL, lambda event: self.settings.set(
+            "skillAutoRefreshHours", self.skillRefreshHours.GetValue()))
+
         self.chESIserver.Bind(wx.EVT_CHOICE, self.OnServerChange)
         self.enforceJwtExpiration.Bind(wx.EVT_CHECKBOX, self.OnEnforceChange)
         self.ssoServer.Bind(wx.EVT_CHECKBOX, self.OnModeChange)

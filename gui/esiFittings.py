@@ -441,8 +441,13 @@ class SsoCharacterMgmt(AuxiliaryFrame):
         self.loginSessionBtn.SetToolTip(_t("Log characters in on the EVE login page, in any order: expired logins are renewed"))
         btnSizer.Add(self.loginSessionBtn, 0, wx.ALL | wx.EXPAND, 5)
 
+        self.refreshSkillsBtn = wx.Button(self, wx.ID_ANY, _t("Refresh All Skills"), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.refreshSkillsBtn.SetToolTip(_t("Fetch current skills of every character linked to ESI"))
+        btnSizer.Add(self.refreshSkillsBtn, 0, wx.ALL | wx.EXPAND, 5)
+
         mainSizer.Add(btnSizer, 0, wx.EXPAND, 5)
 
+        self.refreshSkillsBtn.Bind(wx.EVT_BUTTON, lambda event: self.mainFrame.refreshAllSkills())
         self.addBtn.Bind(wx.EVT_BUTTON, self.addChar)
         self.deleteBtn.Bind(wx.EVT_BUTTON, self.delChar)
         self.loginSessionBtn.Bind(wx.EVT_BUTTON, self.openLoginSession)

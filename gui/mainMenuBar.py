@@ -52,6 +52,7 @@ class MainMenuBar(wx.MenuBar):
         self.eveFittingsId = wx.NewId()
         self.exportToEveId = wx.NewId()
         self.ssoLoginId = wx.NewId()
+        self.refreshAllSkillsId = wx.NewId()
         self.attrEditorId = wx.NewId()
         self.toggleOverridesId = wx.NewId()
         self.toggleIgnoreRestrictionID = wx.NewId()
@@ -120,6 +121,8 @@ class MainMenuBar(wx.MenuBar):
 
         characterMenu.AppendSeparator()
         characterMenu.Append(self.ssoLoginId, _t("&Manage ESI Characters"))
+        characterMenu.Append(self.refreshAllSkillsId, _t("Refresh &Skills of ESI Characters"),
+                             _t("Fetch current skills of all characters linked to ESI"))
 
         # Global Menu
         globalMenu = wx.Menu()

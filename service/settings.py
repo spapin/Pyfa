@@ -350,7 +350,10 @@ class EsiSettings(Singleton):
             "exportCharges": True,
             "exportImplants": True,
             "exportBoosters": True,
-            "enforceJwtExpiration": True
+            "enforceJwtExpiration": True,
+            # Fetch skills of ESI characters automatically when they're older than this
+            "skillAutoRefresh": True,
+            "skillAutoRefreshHours": 24,
         }
 
         self.settings = SettingsProvider.getInstance().getSettings(

@@ -17,6 +17,7 @@
 # along with pyfa.  If not, see <http://www.gnu.org/licenses/>.
 # =============================================================================
 
+import datetime
 
 import traceback
 
@@ -197,8 +198,21 @@ class CharacterSelection(wx.Panel):
         char = sChar.getCharacter(charID)
         if sChar.getCharName(charID) not in ("All 0", "All 5") and sChar.getSsoCharacter(char.ID) is not None:
             self.btnRefresh.Enable(True)
+            self.btnRefresh.SetToolTip(_t("Refresh Skills") + " - " + self.describeSkillAge(sChar.lastSkillFetch(charID)))
         else:
             self.btnRefresh.Enable(False)
+            self.btnRefresh.SetToolTip(_t("Refresh Skills"))
+
+    @staticmethod
+    def describeSkillAge(fetched):
+        if fetched is None:
+            return _t("skills not fetched yet")
+        hours = (datetime.datetime.now() - fetched).total_seconds() / 3600
+        if hours < 1:
+            return _t("skills fetched less than an hour ago")
+        if hours < 48:
+            return _t("skills fetched {} h ago").format(int(hours))
+        return _t("skills fetched {} days ago").format(int(hours // 24))
 
     def selectChar(self, charID):
         choice = self.charChoice

@@ -28,12 +28,18 @@ from xml.etree import ElementTree
 from xml.dom import minidom
 import gzip
 
-from utils.events import runOnMainThread
+import datetime
+import time
+from collections import namedtuple
+
+from utils.events import Signal, runOnMainThread
 from utils.i18n import _t
 
 import config
 import eos.db
+from service.const import EsiTokenStatus
 from service.esi import Esi
+from service.settings import EsiSettings, SettingsProvider
 
 from eos.saveddata.implant import Implant as es_Implant
 from eos.saveddata.character import Character as es_Character, Skill
@@ -376,6 +382,63 @@ class Character(Singleton):
         thread = UpdateAPIThread(charID, (self.apiFetchCallback, callback))
         thread.start()
 
+    # ---- Skills of ESI characters: last fetch, bulk and automatic refresh ----
+
+    # skillsRefreshed(results=[SkillRefreshResult]) - emitted on the main thread after a refresh of several characters
+    skillsRefreshed = Signal('character.skillsRefreshed')
+
+    @staticmethod
+    def _skillFetchTimes():
+        # Kept in settings rather than a new DB column: no saveddata migration that could collide with upstream's
+        return SettingsProvider.getInstance().getSettings("pyfaSkillFetchTimes", {})
+
+    def lastSkillFetch(self, charID):
+        """When skills of the character were last fetched from ESI (datetime), or None"""
+        stamp = self._skillFetchTimes().info.get(str(charID))
+        return datetime.datetime.fromtimestamp(stamp) if stamp else None
+
+    def recordSkillFetch(self, charID):
+        self._skillFetchTimes()[str(charID)] = time.time()
+
+    def esiCharacters(self):
+        """pyfa characters linked to an ESI (SSO) character, i.e. whose skills can be fetched"""
+        clientHash = config.getClientSecret()
+        return [char for char in self.getCharacterList()
+                if not char.ro and char.getSsoCharacter(clientHash) is not None]
+
+    def staleEsiCharacters(self, maxAgeHours):
+        threshold = datetime.datetime.now() - datetime.timedelta(hours=maxAgeHours)
+        stale = []
+        for char in self.esiCharacters():
+            fetched = self.lastSkillFetch(char.ID)
+            if fetched is None or fetched < threshold:
+                stale.append(char)
+        return stale
+
+    def refreshSkills(self, charIDs, callback=None, progress=None):
+        """
+        Fetch skills of several characters in the background, one after another. callback(results) and the
+        skillsRefreshed signal run on the main thread when done; progress(done, total, name) before each character.
+        Returns the thread, or None if a refresh of several characters is already running.
+        """
+        running = getattr(self, '_bulkRefreshThread', None)
+        if running is not None and running.is_alive():
+            return None
+        thread = self._bulkRefreshThread = BulkSkillRefreshThread(list(charIDs), callback, progress)
+        thread.daemon = True
+        thread.start()
+        return thread
+
+    def refreshStaleSkills(self, maxAgeHours=None, callback=None):
+        """Refresh skills older than maxAgeHours (default from ESI settings). Returns the thread, or None"""
+        if maxAgeHours is None:
+            maxAgeHours = EsiSettings.getInstance().get('skillAutoRefreshHours')
+        stale = self.staleEsiCharacters(maxAgeHours)
+        if not stale:
+            return None
+        pyfalog.info("Refreshing skills of {} characters older than {}h", len(stale), maxAgeHours)
+        return self.refreshSkills([char.ID for char in stale], callback)
+
     def apiFetchCallback(self, guiCallback, e=None):
         eos.db.commit()
         runOnMainThread(guiCallback, e)
@@ -479,6 +542,83 @@ class Character(Singleton):
         return reqs
 
 
+def fetchCharacterSkills(char, ssoChar, isRunning=lambda: True):
+    """
+    Replace skills and security status of a pyfa character with what ESI reports for its SSO character. Runs on
+    worker threads; raises on failure. Returns False when stopped midway.
+    """
+    sEsi = Esi.getInstance()
+    resp = sEsi.getSkills(ssoChar.ID)
+    if not isRunning():
+        return False
+    # todo: check if alpha. if so, pop up a question if they want to apply it as alpha. Use threading events to set the answer?
+    char.clearSkills()
+    for skillRow in resp["skills"]:
+        char.addSkill(Skill(char, skillRow["skill_id"], skillRow["trained_skill_level"]))
+    if not isRunning():
+        return False
+    resp = sEsi.getSecStatus(ssoChar.ID)
+    char.secStatus = resp['security_status']
+    return True
+
+
+# status: 'ok', 'needsLogin' (character's EVE login expired) or 'error'
+SkillRefreshResult = namedtuple('SkillRefreshResult', ('charID', 'name', 'status', 'message'))
+
+
+class BulkSkillRefreshThread(threading.Thread):
+    """Fetch skills of several characters, one after another (see Character.refreshSkills)"""
+
+    def __init__(self, charIDs, callback=None, progress=None):
+        threading.Thread.__init__(self)
+        self.name = "BulkSkillRefresh"
+        self.charIDs = charIDs
+        self.callback = callback
+        self.progress = progress
+        self.running = True
+
+    def run(self):
+        results = []
+        sEsi = Esi.getInstance()
+        sChar = Character.getInstance()
+        for index, charID in enumerate(self.charIDs):
+            if not self.running:
+                break
+            char = eos.db.getCharacter(charID)
+            ssoChar = sChar.getSsoCharacter(charID) if char is not None else None
+            if ssoChar is None:
+                continue
+            if self.progress is not None:
+                runOnMainThread(self.progress, index, len(self.charIDs), char.name)
+            if sEsi.tokenStatus(ssoChar) == EsiTokenStatus.NEEDS_LOGIN:
+                results.append(SkillRefreshResult(charID, char.name, 'needsLogin', None))
+                continue
+            try:
+                if fetchCharacterSkills(char, ssoChar, lambda: self.running):
+                    results.append(SkillRefreshResult(charID, char.name, 'ok', None))
+            except (KeyboardInterrupt, SystemExit):
+                raise
+            except Exception as e:
+                pyfalog.warning("Failed to refresh skills of {}: {}", char.name, e)
+                status = 'needsLogin' if sEsi.tokenStatus(ssoChar) == EsiTokenStatus.NEEDS_LOGIN else 'error'
+                results.append(SkillRefreshResult(charID, char.name, status, str(e)))
+        if self.running:
+            runOnMainThread(self._finish, results)
+
+    def _finish(self, results):
+        eos.db.commit()
+        sChar = Character.getInstance()
+        for result in results:
+            if result.status == 'ok':
+                sChar.recordSkillFetch(result.charID)
+        Character.skillsRefreshed.emit(results=results)
+        if self.callback is not None:
+            self.callback(results)
+
+    def stop(self):
+        self.running = False
+
+
 class UpdateAPIThread(threading.Thread):
     def __init__(self, charID, callback):
         threading.Thread.__init__(self)
@@ -492,28 +632,14 @@ class UpdateAPIThread(threading.Thread):
         try:
             char = eos.db.getCharacter(self.charID)
 
-            sEsi = Esi.getInstance()
             sChar = Character.getInstance()
             ssoChar = sChar.getSsoCharacter(char.ID)
 
             if not self.running:
                 self.callback[0](self.callback[1])
                 return
-            resp = sEsi.getSkills(ssoChar.ID)
-
-            if not self.running:
-                self.callback[0](self.callback[1])
-                return
-            # todo: check if alpha. if so, pop up a question if they want to apply it as alpha. Use threading events to set the answer?
-            char.clearSkills()
-            for skillRow in resp["skills"]:
-                char.addSkill(Skill(char, skillRow["skill_id"], skillRow["trained_skill_level"]))
-
-            if not self.running:
-                self.callback[0](self.callback[1])
-                return
-            resp = sEsi.getSecStatus(ssoChar.ID)
-            char.secStatus = resp['security_status']
+            if fetchCharacterSkills(char, ssoChar, lambda: self.running):
+                runOnMainThread(sChar.recordSkillFetch, char.ID)
             self.callback[0](self.callback[1])
         except (KeyboardInterrupt, SystemExit):
             raise

@@ -158,6 +158,14 @@ A running pyfa instance (e.g. started from the IDE) holds `eve.db` open too.
   running (`startServer(keepRunning=True)`), opens the next login page after each login, ticks characters off;
   paste box when the local server isn't used. Opened from "Manage Characters" (`SsoCharacterMgmt`, which shows a
   Login status column) and from the startup prompt. "Add Character" still uses the single `runSsoLogin()` dialog.
+- Skills of ESI characters (`service/character.py`): `fetchCharacterSkills()` (shared by the single
+  `UpdateAPIThread` and `BulkSkillRefreshThread`); `refreshSkills(charIDs, callback, progress)` /
+  `refreshStaleSkills(maxAgeHours)` skip characters whose login needs renewal and emit `Character.skillsRefreshed`,
+  on which `MainFrame.onSkillsRefreshed` recalculates fits flown by them (`Fit.recalcFitsWithCharacters`).
+  Last fetch times live in settings `pyfaSkillFetchTimes` (not a DB column, to avoid a saveddata migration
+  number colliding with upstream's). Auto refresh: `EsiSettings` `skillAutoRefresh` / `skillAutoRefreshHours`
+  (ESI preferences), checked 20 s after startup and hourly; manual: Character menu "Refresh Skills of ESI
+  Characters" and "Refresh All Skills" in Manage ESI Characters.
 - `service/settings.py`: settings persisted as **pickled dicts** in the save dir (`SettingsProvider`), one class
   per area (`NetworkSettings`, `StatViewSettings`, `ContextMenuSettings`, `EOSSettings`, `GraphSettings`,
   `LocaleSettings`, `ThemeSettings`…). Add new keys to the class's defaults dict.

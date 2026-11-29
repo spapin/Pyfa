@@ -69,7 +69,7 @@ from service.fit import Fit
 from gui.fitCommands.undoStacks import getCommandProcessor
 from service.port import Port
 from service.price import Price
-from service.settings import HTMLExportSettings, SettingsProvider
+from service.settings import EsiSettings, HTMLExportSettings, SettingsProvider
 from service.update import Update
 
 _t = wx.GetTranslation
@@ -242,12 +242,78 @@ class MainFrame(wx.Frame):
         # Startup token check (background thread) found characters whose saved login stopped working
         Esi.tokenValidationFinished.connect(lambda needLogin: wx.CallAfter(self.offerLoginAgain, needLogin))
 
+        # Skills of ESI characters: refreshed when stale, checked a bit after startup (after the token check) and hourly
+        Character.skillsRefreshed.connect(self.onSkillsRefreshed)
+        self.skillRefreshTimer = wx.Timer(self)
+        self.Bind(wx.EVT_TIMER, self.autoRefreshSkills, self.skillRefreshTimer)
+        self.skillRefreshTimer.Start(60 * 60 * 1000)
+        wx.CallLater(20 * 1000, self.autoRefreshSkills)
+
     @property
     def command(self) -> wx.CommandProcessor:
         return getCommandProcessor(self.getActiveFit())
 
     def getCommandForFit(self, fitID) -> wx.CommandProcessor:
         return getCommandProcessor(fitID)
+
+    def autoRefreshSkills(self, event=None):
+        if not self or not EsiSettings.getInstance().get('skillAutoRefresh'):
+            return
+        Character.getInstance().refreshStaleSkills()
+
+    def onSkillsRefreshed(self, results):
+        """Skills of several characters were fetched: recalculate fits they fly and refresh character views"""
+        updated = {result.charID for result in results if result.status == 'ok'}
+        if not updated or not self:
+            return
+        fitIDs = Fit.getInstance().recalcFitsWithCharacters(updated)
+        wx.PostEvent(self, GE.CharListUpdated())
+        if fitIDs:
+            wx.PostEvent(self, GE.FitChanged(fitIDs=tuple(fitIDs)))
+
+    def refreshAllSkills(self, event=None):
+        """Fetch skills of every character linked to ESI now, with progress and a summary"""
+        sChar = Character.getInstance()
+        chars = sChar.esiCharacters()
+        if not chars:
+            wx.MessageBox(_t("No character is linked to ESI yet (Character > Manage ESI Characters)."),
+                          _t("Refresh Skills"), wx.OK | wx.ICON_INFORMATION, self)
+            return
+        progressDlg = wx.ProgressDialog(
+            _t("Refresh Skills"), _t("Fetching skills..."), maximum=len(chars), parent=self,
+            style=wx.PD_APP_MODAL | wx.PD_AUTO_HIDE | wx.PD_ELAPSED_TIME)
+
+        def onProgress(done, total, name):
+            if progressDlg:
+                progressDlg.Update(min(done, total - 1), _t("Fetching skills of {}...").format(name))
+
+        def onDone(results):
+            if progressDlg:
+                progressDlg.Destroy()
+            self.showSkillRefreshSummary(results)
+
+        if sChar.refreshSkills([char.ID for char in chars], onDone, onProgress) is None:
+            progressDlg.Destroy()
+            wx.MessageBox(_t("Skills are being refreshed already, please try again in a moment."),
+                          _t("Refresh Skills"), wx.OK | wx.ICON_INFORMATION, self)
+
+    def showSkillRefreshSummary(self, results):
+        ok = [r.name for r in results if r.status == 'ok']
+        needLogin = [r.name for r in results if r.status == 'needsLogin']
+        failed = ["{} ({})".format(r.name, r.message) for r in results if r.status == 'error']
+        lines = [_t("Skills updated for {} of {} characters.").format(len(ok), len(results))]
+        if failed:
+            lines += ["", _t("Failed:")] + failed
+        if needLogin:
+            lines += ["", _t("Need to log in again:")] + needLogin
+            with wx.MessageDialog(self, "\n".join(lines), _t("Refresh Skills"), wx.YES_NO | wx.ICON_INFORMATION) as dlg:
+                dlg.SetYesNoLabels(_t("Log In Characters"), _t("Close"))
+                if dlg.ShowModal() == wx.ID_YES:
+                    from gui.ssoLogin import openLoginSession
+                    openLoginSession(self)
+            return
+        wx.MessageBox("\n".join(lines), _t("Refresh Skills"),
+                      wx.OK | (wx.ICON_WARNING if failed else wx.ICON_INFORMATION), self)
 
     def offerLoginAgain(self, needLogin):
         """Tell which characters have to log in again and offer to do it right away"""
@@ -584,6 +650,7 @@ class MainFrame(wx.Frame):
         self.Bind(wx.EVT_MENU, self.exportToEve, id=menuBar.exportToEveId)
         # Handle SSO event (login/logout/manage characters, depending on mode and current state)
         self.Bind(wx.EVT_MENU, self.ssoHandler, id=menuBar.ssoLoginId)
+        self.Bind(wx.EVT_MENU, self.refreshAllSkills, id=menuBar.refreshAllSkillsId)
 
         # Open attribute editor
         self.Bind(wx.EVT_MENU, self.OnShowAttrEditor, id=menuBar.attrEditorId)

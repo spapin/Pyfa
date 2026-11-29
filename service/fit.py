@@ -260,6 +260,17 @@ class Fit(Singleton):
                 fitIDs.add(fit.ID)
         return fitIDs
 
+    def recalcFitsWithCharacters(self, charIDs):
+        """Recalculate loaded fits flown by given characters (e.g. after their skills changed); returns fit IDs"""
+        fitIDs = set()
+        for fit in set(self._loadedFits):
+            if fit is None or fit.character is None or fit.character.ID not in charIDs:
+                continue
+            if fit.calculated:
+                self.recalc(fit)
+                fitIDs.add(fit.ID)
+        return fitIDs
+
     def processTargetProfileChange(self):
         fitIDs = set()
         for fit in set(self._loadedFits):
