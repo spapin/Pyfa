@@ -18,20 +18,13 @@
 # =============================================================================
 
 
-import wx
+from utils.i18n import _t
 
-import gui.mainFrame
 from graphs.data.base import FitGraph, Input, XDef, YDef
 from .getter import (ShieldAmount2ShieldAmountGetter, ShieldAmount2ShieldRegenGetter, Time2ShieldAmountGetter, Time2ShieldRegenGetter)
 
-_t = wx.GetTranslation
-
 
 class FitShieldRegenGraph(FitGraph):
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.isEffective = gui.mainFrame.MainFrame.getInstance().statsPane.nameViewMap['resistancesViewFull'].showEffective
 
     # UI stuff
     internalName = 'shieldRegenGraph'

@@ -1,7 +1,7 @@
 from functools import reduce
 from eos.saveddata.damagePattern import DamagePattern
 from eos.utils.stats import RRTypes, DmgTypes
-from gui.utils.numberFormatter import formatAmount
+from utils.numberFormatter import formatAmount
 
 tankTypes = RRTypes.names()
 damageTypes = DmgTypes.names()

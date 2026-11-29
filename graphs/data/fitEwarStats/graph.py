@@ -18,13 +18,11 @@
 # =============================================================================
 
 
-import wx
+from utils.i18n import _t
 
 from graphs.data.base import FitGraph, Input, XDef, YDef
 from .getter import (Distance2DampStrLockRangeGetter, Distance2EcmStrMaxGetter, Distance2GdStrRangeGetter, Distance2NeutingStrGetter, Distance2TdStrOptimalGetter,
                      Distance2TpStrGetter, Distance2WebbingStrGetter)
-
-_t = wx.GetTranslation
 
 
 class FitEwarStatsGraph(FitGraph):

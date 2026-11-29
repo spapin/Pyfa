@@ -18,12 +18,10 @@
 # =============================================================================
 
 
-import wx
+from utils.i18n import _t
 
 from graphs.data.base import FitGraph, Input, XDef, YDef
 from .getter import Time2BumpDistanceGetter, Time2BumpSpeedGetter, Time2DistanceGetter, Time2MomentumGetter, Time2SpeedGetter
-
-_t = wx.GetTranslation
 
 
 class FitMobilityGraph(FitGraph):

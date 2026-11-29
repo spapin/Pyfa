@@ -25,6 +25,7 @@ from itertools import chain
 
 # noinspection PyPackageRequirements
 import wx
+from utils.i18n import _t
 from logbook import Logger
 from sqlalchemy.sql import or_
 
@@ -39,7 +40,6 @@ from service.settings import SettingsProvider
 from utils.cjk import isStringCjk
 
 pyfalog = Logger(__name__)
-_t = wx.GetTranslation
 
 # Event which tells threads dependent on Market that it's initialized
 mktRdy = threading.Event()

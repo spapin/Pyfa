@@ -92,6 +92,8 @@ class FitGraph(metaclass=ABCMeta):
     srcExtraCols = ()
     tgtExtraCols = ()
     usesHpEffectivity = False
+    # For graphs which use HP effectivity: show EHP (True) or raw HP; kept in sync by the graph window
+    isEffective = True
 
     def getPlotPoints(self, mainInput, miscInputs, xSpec, ySpec, src, tgt=None):
         cacheKey = self._makeCacheKey(src=src, tgt=tgt)

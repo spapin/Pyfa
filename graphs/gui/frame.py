@@ -74,10 +74,14 @@ class GraphFrame(AuxiliaryFrame):
         self.SetSizer(mainSizer)
 
         # Setup - graph selector
+        showEffective = self.mainFrame.statsPane.nameViewMap['resistancesViewFull'].showEffective
         for view in FitGraph.views:
             if view.hidden and not self.includeHidden:
                 continue
-            self.graphSelection.Append(view.name, view())
+            viewInstance = view()
+            if viewInstance.usesHpEffectivity:
+                viewInstance.isEffective = showEffective
+            self.graphSelection.Append(view.name, viewInstance)
         self.graphSelection.SetSelection(0)
         self.ctrlPanel.updateControls(layout=False)
 

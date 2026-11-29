@@ -21,15 +21,12 @@
 import math
 from collections import OrderedDict
 
-import wx
+from utils.i18n import _t
 
 from eos.const import FittingHardpoint
 from eos.saveddata.module import Module
 from eos.utils.stats import DmgTypes
 from service.market import Market
-
-
-_t = wx.GetTranslation
 
 
 class Ammo:

@@ -18,14 +18,12 @@
 # =============================================================================
 
 
-import wx
+from utils.i18n import _t
 
 from graphs.data.base import FitGraph, Input, XDef, YDef
 from service.const import GraphCacheCleanupReason
 from .cache import SubwarpSpeedCache
 from .getter import AU_METERS, Distance2TimeGetter
-
-_t = wx.GetTranslation
 
 
 class FitWarpTimeGraph(FitGraph):

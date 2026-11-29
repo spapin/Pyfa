@@ -30,6 +30,7 @@ import gzip
 
 # noinspection PyPackageRequirements
 import wx
+from utils.i18n import _t
 
 import config
 import eos.db
@@ -42,7 +43,6 @@ from eos.const import FittingSlot as es_Slot
 from eos.saveddata.fighter import Fighter as es_Fighter
 
 pyfalog = Logger(__name__)
-_t = wx.GetTranslation
 
 class CharacterImportThread(threading.Thread):
 

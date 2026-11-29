@@ -18,12 +18,10 @@
 # =============================================================================
 
 
-import wx
+from utils.i18n import _t
 
 from graphs.data.base import FitGraph, Input, InputCheckbox, XDef, YDef
 from .getter import CapAmount2CapAmountGetter, CapAmount2CapRegenGetter, Time2CapAmountGetter, Time2CapRegenGetter
-
-_t = wx.GetTranslation
 
 
 class FitCapacitorGraph(FitGraph):

@@ -18,7 +18,7 @@
 # =============================================================================
 
 
-import wx
+from utils.i18n import _t
 
 from graphs.data.base import FitGraph, Input, VectorDef, XDef, YDef
 from service.const import GraphCacheCleanupReason
@@ -27,8 +27,6 @@ from .cache import ProjectedDataCache, TimeCache
 from .getter import (Distance2DpsGetter, Distance2InflictedDamageGetter, Distance2VolleyGetter, TgtSigRadius2DpsGetter, TgtSigRadius2InflictedDamageGetter,
                      TgtSigRadius2VolleyGetter, TgtSpeed2DpsGetter, TgtSpeed2InflictedDamageGetter, TgtSpeed2VolleyGetter, Time2DpsGetter,
                      Time2InflictedDamageGetter, Time2VolleyGetter)
-
-_t = wx.GetTranslation
 
 
 class FitDamageStatsGraph(FitGraph):

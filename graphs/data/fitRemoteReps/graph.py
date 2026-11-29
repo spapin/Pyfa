@@ -18,14 +18,12 @@
 # =============================================================================
 
 
-import wx
+from utils.i18n import _t
 
 from graphs.data.base import FitGraph, Input, InputCheckbox, XDef, YDef
 from service.const import GraphCacheCleanupReason
 from .cache import TimeCache
 from .getter import Distance2RepAmountGetter, Distance2RpsGetter, Time2RepAmountGetter, Time2RpsGetter
-
-_t = wx.GetTranslation
 
 
 class FitRemoteRepsGraph(FitGraph):

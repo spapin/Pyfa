@@ -1,5 +1,6 @@
 # noinspection PyPackageRequirements
 import wx
+from utils.i18n import _t
 from logbook import Logger
 import threading
 import time
@@ -22,7 +23,6 @@ import gui.mainFrame
 from requests import Session
 
 pyfalog = Logger(__name__)
-_t = wx.GetTranslation
 
 
 class EsiTokenValidationThread(threading.Thread):

@@ -21,7 +21,7 @@ from logbook import Logger
 
 from sqlalchemy.orm import reconstructor
 
-from eos.utils.round import roundToPrec
+from utils.round import roundToPrec
 
 
 pyfalog = Logger(__name__)
