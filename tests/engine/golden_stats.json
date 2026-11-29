@@ -1,0 +1,317 @@
+{
+  "astrahus": {
+    "alignTime": 0.0,
+    "calibrationUsed": 0.0,
+    "capRecharge": 138.888889,
+    "capStable": true,
+    "capState": 74.264607,
+    "capUsed": 66.111111,
+    "cpuUsed": 13100.0,
+    "droneDps": 0.0,
+    "ehp": {
+      "armor": 9900000.0,
+      "hull": 2250000.0,
+      "shield": 18000000.0
+    },
+    "hp": {
+      "armor": 7920000.0,
+      "hull": 1800000.0,
+      "shield": 14400000.0
+    },
+    "maxSpeed": 0.0,
+    "maxTargetRange": 350000.0,
+    "maxTargets": 7.0,
+    "pgUsed": 620000.0,
+    "remoteReps": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "scanStrength": 500.0,
+    "signatureRadius": 50000.0,
+    "totalDps": 0.0,
+    "weaponDps": 0.0,
+    "weaponVolley": 0.0
+  },
+  "drake": {
+    "alignTime": 11.252378,
+    "calibrationUsed": 150.0,
+    "capRecharge": 16.666667,
+    "capStable": true,
+    "capState": 49.088597,
+    "capUsed": 13.9,
+    "cpuUsed": 621.0,
+    "droneDps": 0.0,
+    "ehp": {
+      "armor": 7080.610022,
+      "hull": 11660.447761,
+      "shield": 82756.819834
+    },
+    "hp": {
+      "armor": 4062.5,
+      "hull": 4687.5,
+      "shield": 20341.703125
+    },
+    "maxSpeed": 444.045608,
+    "maxTargetRange": 81250.0,
+    "maxTargets": 8.0,
+    "pgUsed": 868.0,
+    "remoteReps": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "scanStrength": 22.8,
+    "signatureRadius": 388.775727,
+    "totalDps": 328.072271,
+    "weaponDps": 328.072271,
+    "weaponVolley": 2204.542847
+  },
+  "drake_projected_painters_webs": {
+    "alignTime": 11.252378,
+    "calibrationUsed": 150.0,
+    "capRecharge": 16.666667,
+    "capStable": true,
+    "capState": 49.088597,
+    "capUsed": 13.9,
+    "cpuUsed": 621.0,
+    "droneDps": 0.0,
+    "ehp": {
+      "armor": 7080.610022,
+      "hull": 11660.447761,
+      "shield": 82756.819834
+    },
+    "hp": {
+      "armor": 4062.5,
+      "hull": 4687.5,
+      "shield": 20341.703125
+    },
+    "maxSpeed": 84.995305,
+    "maxTargetRange": 81250.0,
+    "maxTargets": 8.0,
+    "pgUsed": 868.0,
+    "remoteReps": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "scanStrength": 22.8,
+    "signatureRadius": 1000.627985,
+    "totalDps": 328.072271,
+    "weaponDps": 328.072271,
+    "weaponVolley": 2204.542847
+  },
+  "drake_shield_command_bursts": {
+    "alignTime": 11.252378,
+    "calibrationUsed": 150.0,
+    "capRecharge": 16.666667,
+    "capStable": true,
+    "capState": 49.088597,
+    "capUsed": 13.9,
+    "cpuUsed": 621.0,
+    "droneDps": 0.0,
+    "ehp": {
+      "armor": 7080.610022,
+      "hull": 11660.447761,
+      "shield": 91791.44741
+    },
+    "hp": {
+      "armor": 4062.5,
+      "hull": 4687.5,
+      "shield": 20341.703125
+    },
+    "maxSpeed": 444.045608,
+    "maxTargetRange": 81250.0,
+    "maxTargets": 8.0,
+    "pgUsed": 868.0,
+    "remoteReps": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "scanStrength": 22.8,
+    "signatureRadius": 388.775727,
+    "totalDps": 328.072271,
+    "weaponDps": 328.072271,
+    "weaponVolley": 2204.542847
+  },
+  "guardian": {
+    "alignTime": 12.202185,
+    "calibrationUsed": 100.0,
+    "capRecharge": 18.75,
+    "capStable": false,
+    "capState": 40.5,
+    "capUsed": 78.627778,
+    "cpuUsed": 465.0,
+    "droneDps": 0.0,
+    "ehp": {
+      "armor": 29698.209719,
+      "hull": 6231.343284,
+      "shield": 2709.470305
+    },
+    "hp": {
+      "armor": 10886.25,
+      "hull": 2505.0,
+      "shield": 1318.75
+    },
+    "maxSpeed": 600.177061,
+    "maxTargetRange": 105625.0,
+    "maxTargets": 10.0,
+    "pgUsed": 2021.0,
+    "remoteReps": [
+      0.0,
+      341.333333,
+      0.0,
+      140.4
+    ],
+    "scanStrength": 33.744,
+    "signatureRadius": 70.0,
+    "totalDps": 0.0,
+    "weaponDps": 0.0,
+    "weaponVolley": 0.0
+  },
+  "naglfar": {
+    "alignTime": 298.445349,
+    "calibrationUsed": 600.0,
+    "capRecharge": 56.921676,
+    "capStable": true,
+    "capState": 98.946917,
+    "capUsed": 1.2,
+    "cpuUsed": 474.75,
+    "droneDps": 0.0,
+    "ehp": {
+      "armor": 208061.002179,
+      "hull": 296952.736318,
+      "shield": 198423.64532
+    },
+    "hp": {
+      "armor": 119375.0,
+      "hull": 119375.0,
+      "shield": 125875.0
+    },
+    "maxSpeed": 0.0,
+    "maxTargetRange": 150312.5,
+    "maxTargets": 7.0,
+    "pgUsed": 417804.75,
+    "remoteReps": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "scanStrength": 69.264,
+    "signatureRadius": 11050.0,
+    "totalDps": 9442.615127,
+    "weaponDps": 9442.615127,
+    "weaponVolley": 30306.999044
+  },
+  "proteus": {
+    "alignTime": 9.589553,
+    "calibrationUsed": 400.0,
+    "capRecharge": 24.444444,
+    "capStable": false,
+    "capState": 2232.0,
+    "capUsed": 24.473315,
+    "cpuUsed": 283.24,
+    "droneDps": 0.0,
+    "ehp": {
+      "armor": 11631.771353,
+      "hull": 6840.79602,
+      "shield": 4285.714286
+    },
+    "hp": {
+      "armor": 5468.75,
+      "hull": 2750.0,
+      "shield": 2250.0
+    },
+    "maxSpeed": 685.169057,
+    "maxTargetRange": 87500.0,
+    "maxTargets": 6.0,
+    "pgUsed": 754.64,
+    "remoteReps": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "scanStrength": 22.8,
+    "signatureRadius": 175.0,
+    "totalDps": 424.47288,
+    "weaponDps": 424.47288,
+    "weaponVolley": 1304.98517
+  },
+  "rifter": {
+    "alignTime": 4.692218,
+    "calibrationUsed": 500.0,
+    "capRecharge": 8.333333,
+    "capStable": false,
+    "capState": 31.5,
+    "capUsed": 15.022222,
+    "cpuUsed": 211.25,
+    "droneDps": 0.0,
+    "ehp": {
+      "armor": 1307.189542,
+      "hull": 1088.308458,
+      "shield": 886.699507
+    },
+    "hp": {
+      "armor": 562.5,
+      "hull": 437.5,
+      "shield": 562.5
+    },
+    "maxSpeed": 1193.252433,
+    "maxTargetRange": 28125.0,
+    "maxTargets": 4.0,
+    "pgUsed": 34.21,
+    "remoteReps": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "scanStrength": 9.6,
+    "signatureRadius": 35.0,
+    "totalDps": 196.658052,
+    "weaponDps": 196.658052,
+    "weaponVolley": 271.200938
+  },
+  "vexor": {
+    "alignTime": 9.763134,
+    "calibrationUsed": 300.0,
+    "capRecharge": 20.389316,
+    "capStable": false,
+    "capState": 162.0,
+    "capUsed": 26.925694,
+    "cpuUsed": 382.0,
+    "droneDps": 0.0,
+    "ehp": {
+      "armor": 14814.814815,
+      "hull": 6218.905473,
+      "shield": 2167.487685
+    },
+    "hp": {
+      "armor": 8500.0,
+      "hull": 2500.0,
+      "shield": 1375.0
+    },
+    "maxSpeed": 574.909846,
+    "maxTargetRange": 65625.0,
+    "maxTargets": 6.0,
+    "pgUsed": 1422.2,
+    "remoteReps": [
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "scanStrength": 19.2,
+    "signatureRadius": 145.0,
+    "totalDps": 326.528125,
+    "weaponDps": 326.528125,
+    "weaponVolley": 1234.276312
+  }
+}

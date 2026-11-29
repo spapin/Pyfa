@@ -31,6 +31,8 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "import-linter==2.17",
+    "pytest==9.2.0",
     "ruff==0.16.1",
 ]
 packaging = [
@@ -76,3 +78,94 @@ ignore = [
 [tool.ruff.format]
 # Not using formatting yet (and unsure if ever will)
 exclude = ["*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+# Layering rules, see plans/layering-cleanup.md. `ignore_imports` lists violations which existed when the
+# rules were introduced; it may only shrink. Run with `uv run lint-imports`.
+[tool.importlinter]
+# config.py is a plain module, so it is seen (and forbidden) as an external name
+root_packages = ["eos", "service", "gui", "graphs", "utils"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+id = "eos-standalone"
+name = "Engine (eos) does not depend on application layers"
+type = "forbidden"
+source_modules = ["eos"]
+forbidden_modules = ["service", "gui", "graphs", "config"]
+allow_indirect_imports = true
+ignore_imports = [
+    "eos.db.migration -> config",  # phase 5: pass backup path in
+    "eos.effectHandlerHelpers -> gui.fitCommands.helpers",  # phase 2: makeRoom returns removed object
+]
+
+[[tool.importlinter.contracts]]
+id = "service-no-gui"
+name = "Services do not depend on the GUI"
+type = "forbidden"
+source_modules = ["service"]
+forbidden_modules = ["gui", "graphs.gui"]
+allow_indirect_imports = true
+ignore_imports = [
+    "service.esi -> gui.esiFittings",  # phase 4
+    "service.esi -> gui.globalEvents",  # phase 4
+    "service.esi -> gui.mainFrame",  # phase 4
+    "service.esi -> gui.ssoLogin",  # phase 4
+    "service.port.dna -> gui.fitCommands.helpers",  # phase 2
+    "service.port.efs -> gui.fitCommands.calc.module.changeCharges",  # phase 2
+    "service.port.efs -> gui.fitCommands.calc.module.localAdd",  # phase 2
+    "service.port.efs -> gui.fitCommands.calc.module.localRemove",  # phase 2
+    "service.port.efs -> gui.fitCommands.helpers",  # phase 2
+    "service.port.eft -> gui.fitCommands.helpers",  # phase 2
+    "service.port.esi -> gui.fitCommands.helpers",  # phase 2
+    "service.port.shipstats -> gui.utils.numberFormatter",  # phase 1
+    "service.port.xml -> gui.fitCommands.helpers",  # phase 2
+]
+
+[[tool.importlinter.contracts]]
+id = "graph-data-no-gui"
+name = "Graph calculations do not depend on the GUI"
+type = "forbidden"
+source_modules = ["graphs.data", "graphs.calc", "graphs.wrapper"]
+forbidden_modules = ["gui", "graphs.gui"]
+allow_indirect_imports = true
+ignore_imports = [
+    "graphs.data.fitShieldRegen.graph -> gui.mainFrame",  # phase 1
+]
+
+[[tool.importlinter.contracts]]
+id = "utils-standalone"
+name = "Utils do not depend on other pyfa packages"
+type = "forbidden"
+source_modules = ["utils"]
+forbidden_modules = ["eos", "service", "gui", "graphs", "config"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+id = "no-wx-below-gui"
+name = "Only the GUI uses wx"
+type = "forbidden"
+source_modules = ["eos", "service", "graphs.data", "graphs.calc", "graphs.wrapper", "utils"]
+forbidden_modules = ["wx"]
+allow_indirect_imports = true
+ignore_imports = [
+    "service.prereqsCheck -> wx",  # permanent: startup check that wx is installed
+    "graphs.data.fitCapacitor.graph -> wx",  # phase 1: i18n shim
+    "graphs.data.fitDamageStats.graph -> wx",  # phase 1: i18n shim
+    "graphs.data.fitEwarStats.graph -> wx",  # phase 1: i18n shim
+    "graphs.data.fitLockTime.graph -> wx",  # phase 1: i18n shim
+    "graphs.data.fitMobility.graph -> wx",  # phase 1: i18n shim
+    "graphs.data.fitRemoteReps.graph -> wx",  # phase 1: i18n shim
+    "graphs.data.fitShieldRegen.graph -> wx",  # phase 1: i18n shim
+    "graphs.data.fitWarpTime.graph -> wx",  # phase 1: i18n shim
+    "service.ammo -> wx",  # phase 1/4
+    "service.character -> wx",  # phase 1/4
+    "service.esi -> wx",  # phase 4
+    "service.fit -> wx",  # phase 4: undo stacks to GUI
+    "service.market -> wx",  # phase 1/4
+    "service.price -> wx",  # phase 4
+    "service.settings -> wx",  # phase 4: locale helpers to GUI
+    "service.update -> wx",  # phase 4
+]

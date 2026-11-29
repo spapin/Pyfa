@@ -12,10 +12,17 @@ engine (`eos`) that reproduces in-game stat calculations. GPLv3 (eos itself is L
   `-r` save in repo root, `-p <dir>` cProfile, `-i xx_YY` language).
 - Lint: `.venv/Scripts/ruff.exe check <path>` (rules E/W/F, line length 120, formatter disabled). The repo has
   ~1.8k pre-existing findings (mostly E501) — lint only the files you touch, don't mass-reformat.
-- Tests: `tests/` (pytest, ~800 lines, largely stale). **pytest is not in the dependency groups and CI does not
-  run tests** — CI (`.github/workflows/build.yml`) only builds Linux AppImage / Windows / macOS packages.
-  Verify changes by running the app, or with small throwaway scripts that import `eos`/`service` after
-  `config.defPaths()`.
+- Tests: `uv run pytest` (needs `eve.db`). `tests/conftest.py` boots config into a temp save dir + hidden
+  `wx.App`; legacy `tests/test_modules`, `test_locale`, `test_unread_desc.py` are ignored (stale fixtures).
+  - `tests/engine/test_golden_stats.py`: stats of reference fits (`tests/support/fits.py`, EFT text) vs
+    `golden_stats.json`. After a gamedata update or an *intended* calc change: `pytest tests/engine --update-golden`
+    and review the JSON diff.
+  - `tests/fitops/`: every calc command Do + Undo round-trip (contents and stats restored).
+- Layering: `uv run lint-imports` (contracts in `pyproject.toml` `[tool.importlinter]`). The `ignore_imports`
+  allowlists are the burn-down list for `plans/layering-cleanup.md` — remove entries as leaks get fixed,
+  never add new ones.
+- CI: `.github/workflows/checks.yml` (lint-imports + pytest under xvfb, every push/PR); `build.yml` packages
+  releases. Check from the terminal with `gh run list` / `gh run view`.
 - Version shown to users comes from `version.yml` (the `pyproject.toml` version is fake).
 - `eve.db` (~100 MB) is a build artifact generated from `staticdata/` JSON by `db_update.py`; `pyfa.py` rebuilds it
   automatically when `client_build` or `GAMEDATA_SCHEMA_VERSION` mismatches.
