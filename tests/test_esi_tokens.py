@@ -136,3 +136,80 @@ def test_startup_announcement_includes_characters_already_known_to_need_login(es
         Esi.tokenValidationFinished.disconnect(receiver)
     assert [c.characterName for c in started[0].chars] == ['Fresh'], 'known failures are not retried'
     assert announced == [['Known']]
+
+
+# ---- Logging in several characters, in any order ----
+
+import base64  # noqa: E402
+import json  # noqa: E402
+from urllib.parse import parse_qs, urlparse  # noqa: E402
+
+import config  # noqa: E402
+import eos.db  # noqa: E402
+from eos.saveddata.ssocharacter import SsoCharacter  # noqa: E402
+
+
+@pytest.fixture
+def loginEsi(monkeypatch):
+    """Esi able to build login pages and complete logins without network: auth() is faked per code"""
+    instance = Esi.__new__(Esi)
+    instance._tokenStatus = {}
+    instance._pendingLogins = {}
+    instance.settings = type('S', (), {'get': staticmethod(lambda key: 0)})()
+    instance.server_base = config.supported_servers['Tranquility']
+    instance.server_name = instance.server_base.name
+    instance.server_meta = {'authorization_endpoint': 'https://login.example/authorize', 'token_endpoint': 'x'}
+    instance.state = None
+    logins = {}  # code -> (character ID, name)
+    verifiersUsed = []
+
+    def fakeAuth(code, codeVerifier=None):
+        verifiersUsed.append((code, codeVerifier))
+        cid, name = logins[code]
+        tokens = {'access_token': 'access-' + code, 'expires_in': 1200, 'refresh_token': 'refresh-' + code}
+        return tokens, {'name': name, 'sub': 'CHARACTER:EVE:{}'.format(cid)}
+
+    instance.auth = fakeAuth
+    instance.logins = logins
+    instance.verifiersUsed = verifiersUsed
+    with Esi.override(instance):
+        yield instance
+
+
+def stateOf(uri):
+    """What the login page hands back for a login started with this URI"""
+    return parse_qs(urlparse(uri).query)['state'][0]
+
+
+def test_open_login_pages_complete_in_any_order(loginEsi):
+    uris = [loginEsi.get_login_uri('http://localhost:1') for _ in range(3)]
+    verifiers = list(loginEsi._pendingLogins.values())
+    loginEsi.logins.update({'c1': (95000011, 'Pilot A'), 'c2': (95000012, 'Pilot B'), 'c3': (95000013, 'Pilot C')})
+    # The third page is used first, then the first, then the second
+    for uri, code in ((uris[2], 'c3'), (uris[0], 'c1'), (uris[1], 'c2')):
+        loginEsi.handleServerRequest({'state': stateOf(uri), 'code': code})
+    assert loginEsi.verifiersUsed == [('c3', verifiers[2]), ('c1', verifiers[0]), ('c2', verifiers[1])]
+    names = sorted(c.characterName for c in loginEsi.getSsoCharacters() if c.characterName.startswith('Pilot '))
+    assert names == ['Pilot A', 'Pilot B', 'Pilot C']
+    # A login page can't be used twice, and unknown ones are refused
+    with pytest.raises(esiModule.GenericSsoError):
+        loginEsi.handleServerRequest({'state': stateOf(uris[0]), 'code': 'c1'})
+    with pytest.raises(esiModule.GenericSsoError):
+        bogus = base64.b64encode(json.dumps({'state': 'nope'}).encode()).decode()
+        loginEsi.handleServerRequest({'state': bogus, 'code': 'c1'})
+
+
+def test_login_renews_existing_character_matched_by_id(loginEsi):
+    existing = SsoCharacter(95000021, 'Old Name', config.getClientSecret(), 'Tranquility', 'old-access',
+                            config.cipher.encrypt(b'old-refresh'))
+    existing.accessTokenExpires = datetime.datetime.now() - datetime.timedelta(days=30)
+    eos.db.save(existing)
+    loginEsi._setTokenStatus(existing, EsiTokenStatus.NEEDS_LOGIN)
+    countBefore = len(loginEsi.getSsoCharacters())
+    loginEsi.logins['r1'] = (95000021, 'New Name')  # renamed in game
+    loginEsi.handleServerRequest({'state': stateOf(loginEsi.get_login_uri('http://localhost:1')), 'code': 'r1'})
+    assert len(loginEsi.getSsoCharacters()) == countBefore, 'matched, not added'
+    assert existing.characterName == 'New Name'
+    assert existing.accessToken == 'access-r1'
+    assert config.cipher.decrypt(existing.refreshToken) == b'refresh-r1'
+    assert loginEsi.tokenStatus(existing) == EsiTokenStatus.VALID

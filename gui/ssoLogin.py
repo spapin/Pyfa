@@ -140,24 +140,178 @@ def runSsoLogin(prompt=None):
     return loggedIn[-1] if loggedIn else None
 
 
-def logInAgain(ssoChars):
+class LoginSession(wx.Dialog):
     """
-    Renew tokens of characters whose saved login stopped working: one login dialog per character, in a row (EVE
-    SSO always asks which character to log in, so each needs its own login). Stops when a dialog is cancelled.
-    Returns the characters which still need to log in.
+    Log in any number of characters, in any order. Each login done in the browser is matched to the character
+    pyfa already has (renewing its expired login) or adds it; the list shows what happened. With the local callback
+    server, the next login page can open by itself after each login, and several can be open at once.
     """
-    from service.const import EsiTokenStatus
-    from service.esi import Esi
-    sEsi = Esi.getInstance()
-    total = len(ssoChars)
-    for index, char in enumerate(ssoChars, 1):
-        if sEsi.tokenStatus(char) == EsiTokenStatus.VALID:
-            # e.g. logged in while working on another character in this batch
-            continue
-        if total > 1:
-            prompt = _t("Log in as {name} ({index} of {total})").format(name=char.characterName, index=index, total=total)
+
+    def __init__(self, parent):
+        from service.esi import Esi
+        super().__init__(
+            parent, id=wx.ID_ANY, title=_t("Log In Characters"),
+            style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER, size=wx.Size(480, 420))
+        self.sEsi = Esi.getInstance()
+        self.useServer = self.sEsi.startsLoginServer
+        # SsoCharacter IDs logged in during this session
+        self.loggedInHere = set()
+
+        mainSizer = wx.BoxSizer(wx.VERTICAL)
+        intro = wx.StaticText(self, wx.ID_ANY, _t(
+            "Log in your characters on the EVE login page, in any order. "
+            "Each login renews the matching character below, or adds it if pyfa doesn't have it yet."))
+        intro.Wrap(440)
+        mainSizer.Add(intro, 0, wx.ALL | wx.EXPAND, 10)
+
+        self.charList = wx.ListCtrl(self, wx.ID_ANY, style=wx.LC_REPORT | wx.LC_SINGLE_SEL)
+        self.charList.InsertColumn(0, _t("Character"))
+        self.charList.InsertColumn(1, _t("Login"))
+        mainSizer.Add(self.charList, 1, wx.LEFT | wx.RIGHT | wx.EXPAND, 10)
+
+        openSizer = wx.BoxSizer(wx.HORIZONTAL)
+        self.openBtn = wx.Button(self, wx.ID_ANY, _t("Open Login Page"))
+        self.openBtn.SetToolTip(_t("Open the EVE login page in the browser; you can open several"))
+        openSizer.Add(self.openBtn, 0, wx.RIGHT, 10)
+        self.autoNext = wx.CheckBox(self, wx.ID_ANY, _t("Open the next one after each login"))
+        self.autoNext.SetValue(self.useServer)
+        openSizer.Add(self.autoNext, 0, wx.ALIGN_CENTER_VERTICAL)
+        mainSizer.Add(openSizer, 0, wx.ALL, 10)
+
+        self.pasteCtrl = None
+        if not self.useServer:
+            # No local server: the login page shows a token to paste back here, once per character
+            self.autoNext.Hide()
+            hint = wx.StaticText(self, wx.ID_ANY, _t("After each login, paste what the login page shows here:"))
+            mainSizer.Add(hint, 0, wx.LEFT | wx.RIGHT, 10)
+            pasteSizer = wx.BoxSizer(wx.HORIZONTAL)
+            self.pasteCtrl = wx.TextCtrl(self, wx.ID_ANY, "", size=(-1, 50), style=wx.TE_MULTILINE)
+            pasteSizer.Add(self.pasteCtrl, 1, wx.EXPAND | wx.RIGHT, 5)
+            submitBtn = wx.Button(self, wx.ID_ANY, _t("Submit"))
+            submitBtn.Bind(wx.EVT_BUTTON, self.submitPasted)
+            pasteSizer.Add(submitBtn, 0, wx.ALIGN_TOP)
+            mainSizer.Add(pasteSizer, 0, wx.ALL | wx.EXPAND, 10)
+
+        self.statusText = wx.StaticText(self, wx.ID_ANY, "")
+        mainSizer.Add(self.statusText, 0, wx.LEFT | wx.RIGHT | wx.EXPAND, 10)
+        mainSizer.Add(self.CreateStdDialogButtonSizer(wx.CLOSE), 0, wx.ALL | wx.EXPAND, 10)
+        self.SetSizer(mainSizer)
+        self.Layout()
+        self.Centre()
+
+        self.openBtn.Bind(wx.EVT_BUTTON, self.openLoginPage)
+        self.Bind(wx.EVT_BUTTON, lambda event: self.Close(), id=wx.ID_CLOSE)
+        self.Bind(wx.EVT_CLOSE, self.onClose)
+
+        # Logins complete on the callback server's thread; token checks on their own thread
+        Esi.loggedIn.connect(self._onLoggedIn)
+        Esi.tokenStatusChanged.connect(self._onTokenStatusChanged)
+        self.serverAddr = self.sEsi.startServer(0, keepRunning=True) if self.useServer else None
+
+        self.populate()
+        if self.remaining():
+            wx.CallAfter(self.openLoginPage)
+
+    def remaining(self):
+        from service.const import EsiTokenStatus
+        return [c for c in self.sEsi.getSsoCharacters() if self.sEsi.tokenStatus(c) == EsiTokenStatus.NEEDS_LOGIN]
+
+    def populate(self):
+        from service.const import EsiTokenStatus
+        from gui.utils.dark import errorTextColor, themedColor
+        labels = {
+            EsiTokenStatus.UNKNOWN: _t("Not checked yet"),
+            EsiTokenStatus.VALID: _t("OK"),
+            EsiTokenStatus.NEEDS_LOGIN: _t("Expired - log in"),
+            EsiTokenStatus.ERROR: _t("Error (will retry)"),
+        }
+        self.charList.DeleteAllItems()
+        chars = sorted(self.sEsi.getSsoCharacters(), key=lambda c: (
+            self.sEsi.tokenStatus(c) != EsiTokenStatus.NEEDS_LOGIN, c.characterName))
+        for index, char in enumerate(chars):
+            status = self.sEsi.tokenStatus(char)
+            self.charList.InsertItem(index, char.characterName)
+            if char.ID in self.loggedInHere:
+                self.charList.SetItem(index, 1, _t("Logged in \u2713"))
+                self.charList.SetItemTextColour(index, themedColor((0, 128, 0), (110, 220, 110)))
+            else:
+                self.charList.SetItem(index, 1, labels[status])
+                if status == EsiTokenStatus.NEEDS_LOGIN:
+                    self.charList.SetItemTextColour(index, errorTextColor())
+        self.charList.SetColumnWidth(0, wx.LIST_AUTOSIZE)
+        self.charList.SetColumnWidth(1, wx.LIST_AUTOSIZE)
+
+    def openLoginPage(self, event=None):
+        if not self:
+            return
+        webbrowser.open(self.sEsi.get_login_uri(self.serverAddr))
+        remaining = len(self.remaining())
+        self.statusText.SetLabel(
+            _t("Login page opened in the browser: log in any character ({} still expired)").format(remaining)
+            if remaining else _t("Login page opened in the browser"))
+
+    def _onLoggedIn(self, character):
+        wx.CallAfter(self._loggedIn, character.ID, character.characterName)
+
+    def _onTokenStatusChanged(self, character, status):
+        wx.CallAfter(self._refresh)
+
+    def _refresh(self):
+        if self:
+            self.populate()
+
+    def _loggedIn(self, charID, name):
+        if not self:
+            return
+        self.loggedInHere.add(charID)
+        self.populate()
+        remaining = len(self.remaining())
+        if remaining == 0:
+            self.statusText.SetLabel(_t("{} logged in. No expired characters left.").format(name))
+        elif self.autoNext.GetValue() and self.autoNext.IsShown():
+            self.statusText.SetLabel(_t("{} logged in.").format(name))
+            self.openLoginPage()
         else:
-            prompt = _t("Log in as {name}").format(name=char.characterName)
-        if runSsoLogin(prompt=prompt) is None:
-            break
-    return [char for char in ssoChars if sEsi.tokenStatus(char) != EsiTokenStatus.VALID]
+            self.statusText.SetLabel(_t("{} logged in, {} still expired.").format(name, remaining))
+
+    def submitPasted(self, event):
+        from service.esiAccess import APIException, GenericSsoError
+        text = self.pasteCtrl.GetValue().strip()
+        if not text:
+            return
+        try:
+            self.sEsi.completeLogin(text)
+            self.pasteCtrl.Clear()
+        except GenericSsoError as ex:
+            pyfalog.error(ex)
+            self.statusText.SetLabel(str(ex))
+        except APIException as ex:
+            pyfalog.error(ex)
+            from gui.esiFittings import ESIExceptionHandler
+            ESIExceptionHandler(ex)
+        except (ValueError, TypeError) as ex:
+            pyfalog.error(ex)
+            self.statusText.SetLabel(_t("That doesn't look like what the login page shows, please copy it again"))
+
+    def onClose(self, event):
+        from service.esi import Esi
+        Esi.loggedIn.disconnect(self._onLoggedIn)
+        Esi.tokenStatusChanged.disconnect(self._onTokenStatusChanged)
+        self.sEsi.stopServer()
+        if getattr(LoginSession, '_open', None) is self:
+            LoginSession._open = None
+        # Modeless dialogs only hide on close by default
+        self.Destroy()
+
+
+def openLoginSession(parent=None):
+    """Show the login session window (one at a time)"""
+    parent = parent or gui.mainFrame.MainFrame.getInstance()
+    existing = getattr(LoginSession, '_open', None)
+    if existing:
+        existing.Raise()
+        return existing
+    session = LoginSession(parent)
+    LoginSession._open = session
+    session.Show()
+    return session

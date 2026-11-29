@@ -250,7 +250,7 @@ class MainFrame(wx.Frame):
         return getCommandProcessor(fitID)
 
     def offerLoginAgain(self, needLogin):
-        """Tell which characters have to log in again and offer to do it right away, one after another"""
+        """Tell which characters have to log in again and offer to do it right away"""
         if not needLogin or not self:
             return
         names = "\n".join(char.characterName for char in needLogin)
@@ -263,8 +263,8 @@ class MainFrame(wx.Frame):
             dlg.SetYesNoLabels(_t("Log In Now"), _t("Later"))
             if dlg.ShowModal() != wx.ID_YES:
                 return
-        from gui.ssoLogin import logInAgain
-        logInAgain(needLogin)
+        from gui.ssoLogin import openLoginSession
+        openLoginSession(self)
 
     def ShowUpdateBox(self, release, version):
         # This runs right after startup, so any failure here must not be able

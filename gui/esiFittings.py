@@ -437,22 +437,15 @@ class SsoCharacterMgmt(AuxiliaryFrame):
         btnSizer.Add(wx.StaticLine(self, wx.ID_ANY), 0, wx.ALL | wx.EXPAND, 5)
 
         # Renewing an expired login keeps the character and its links to pyfa characters, no need to remove it
-        self.loginAgainBtn = wx.Button(self, wx.ID_ANY, _t("Log In Again"), wx.DefaultPosition, wx.DefaultSize, 0)
-        self.loginAgainBtn.SetToolTip(_t("Renew the login of the selected characters"))
-        btnSizer.Add(self.loginAgainBtn, 0, wx.ALL | wx.EXPAND, 5)
-
-        self.loginExpiredBtn = wx.Button(self, wx.ID_ANY, _t("Log In All Expired"), wx.DefaultPosition, wx.DefaultSize, 0)
-        self.loginExpiredBtn.SetToolTip(_t("Renew the login of every character which needs it, one after another"))
-        btnSizer.Add(self.loginExpiredBtn, 0, wx.ALL | wx.EXPAND, 5)
+        self.loginSessionBtn = wx.Button(self, wx.ID_ANY, _t("Log In Characters..."), wx.DefaultPosition, wx.DefaultSize, 0)
+        self.loginSessionBtn.SetToolTip(_t("Log characters in on the EVE login page, in any order: expired logins are renewed"))
+        btnSizer.Add(self.loginSessionBtn, 0, wx.ALL | wx.EXPAND, 5)
 
         mainSizer.Add(btnSizer, 0, wx.EXPAND, 5)
 
         self.addBtn.Bind(wx.EVT_BUTTON, self.addChar)
         self.deleteBtn.Bind(wx.EVT_BUTTON, self.delChar)
-        self.loginAgainBtn.Bind(wx.EVT_BUTTON, self.loginAgainSelected)
-        self.loginExpiredBtn.Bind(wx.EVT_BUTTON, self.loginAgainExpired)
-        self.lcCharacters.Bind(wx.EVT_LIST_ITEM_SELECTED, self.updateButtons)
-        self.lcCharacters.Bind(wx.EVT_LIST_ITEM_DESELECTED, self.updateButtons)
+        self.loginSessionBtn.Bind(wx.EVT_BUTTON, self.openLoginSession)
 
         self.popCharList()
 
@@ -543,40 +536,14 @@ class SsoCharacterMgmt(AuxiliaryFrame):
     def updateButtons(self, event=None):
         if event is not None:
             event.Skip()
-        sEsi = Esi.getInstance()
-        expired = len(sEsi.charactersNeedingLogin())
-        self.loginExpiredBtn.SetLabel(
-            _t("Log In All Expired ({})").format(expired) if expired else _t("Log In All Expired"))
-        self.loginExpiredBtn.Enable(expired > 0)
-        self.loginAgainBtn.Enable(self.lcCharacters.GetSelectedItemCount() > 0)
+        expired = len(Esi.getInstance().charactersNeedingLogin())
+        self.loginSessionBtn.SetLabel(
+            _t("Log In Characters ({} expired)...").format(expired) if expired else _t("Log In Characters..."))
         self.Layout()
 
-    def _logInAgain(self, chars):
-        from gui.ssoLogin import logInAgain
-        stillExpired = logInAgain(chars)
-        if not self:
-            return
-        self.popCharList()
-        if stillExpired and len(stillExpired) < len(chars):
-            with wx.MessageDialog(
-                    self,
-                    _t("These characters still need to log in again:") + "\n\n" +
-                    "\n".join(char.characterName for char in stillExpired),
-                    _t("Log In Again"), wx.OK | wx.ICON_INFORMATION
-            ) as dlg:
-                dlg.ShowModal()
-
-    def loginAgainSelected(self, event):
-        sEsi = Esi.getInstance()
-        selected = set(self._selectedCharIDs())
-        chars = [char for char in sEsi.getSsoCharacters() if char.ID in selected]
-        if chars:
-            self._logInAgain(chars)
-
-    def loginAgainExpired(self, event=None):
-        chars = Esi.getInstance().charactersNeedingLogin()
-        if chars:
-            self._logInAgain(chars)
+    def openLoginSession(self, event=None):
+        from gui.ssoLogin import openLoginSession
+        openLoginSession(self)
 
     def addChar(self, event):
         from gui.ssoLogin import runSsoLogin

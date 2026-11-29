@@ -51,7 +51,7 @@ class AuthHandler(http.server.BaseHTTPRequestHandler):
 
             # send error
 
-        if is_success:
+        if is_success and self.server.stopAfterLogin:
             self.server.stop()
 
     def log_message(self, format, *args):
@@ -60,6 +60,9 @@ class AuthHandler(http.server.BaseHTTPRequestHandler):
 
 # http://code.activestate.com/recipes/425210-simple-stoppable-server-using-socket-timeout/
 class StoppableHTTPServer(socketserver.TCPServer):
+    # False keeps serving after a login, for logging in several characters in one session
+    stopAfterLogin = True
+
     def server_bind(self):
         # Can't use HTTPServer due to reliance on socket.getfqdn() which seems to be bugged.
         # See https://github.com/pyfa-org/Pyfa/issues/1560#issuecomment-390095101

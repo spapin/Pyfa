@@ -183,12 +183,13 @@ class EsiAccess:
         """
         return {'Authorization': 'Bearer %s' % token}
 
-    def auth(self, code):
+    def auth(self, code, codeVerifier=None):
+        """codeVerifier: PKCE secret of the login attempt this code comes from (default: the latest one)"""
         values = {
             'grant_type': 'authorization_code',
             'code': code,
             'client_id': self.client_id,
-            "code_verifier": self.code_verifier
+            "code_verifier": codeVerifier if codeVerifier is not None else self.code_verifier
         }
 
         res = self.token_call(values)

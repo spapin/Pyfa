@@ -96,6 +96,9 @@ class Esi(EsiAccess, Singleton):
         self.settings = EsiSettings.getInstance()
         # {SsoCharacter ID: EsiTokenStatus}, learned from refresh attempts during this session
         self._tokenStatus = {}
+        # {state: PKCE code verifier} of login pages opened and not completed yet. Several can be open at once
+        # (e.g. browser tabs) and complete in any order
+        self._pendingLogins = {}
 
         super().__init__()
 
@@ -213,7 +216,18 @@ class Esi(EsiAccess, Singleton):
             self.httpd.stop()
             self.httpd = None
 
-    def startServer(self, port):  # todo: break this out into two functions: starting the server, and getting the URI
+    def get_login_uri(self, redirect=None):
+        uri = super().get_login_uri(redirect)
+        self._pendingLogins[self.state] = self.code_verifier
+        # Forget the oldest abandoned attempts
+        while len(self._pendingLogins) > self.MAX_PENDING_LOGINS:
+            self._pendingLogins.pop(next(iter(self._pendingLogins)))
+        return uri
+
+    MAX_PENDING_LOGINS = 20
+
+    def startServer(self, port, keepRunning=False):  # todo: break this out into two functions: starting the server, and getting the URI
+        """keepRunning: keep accepting logins after the first one (login sessions for several characters)"""
         pyfalog.debug("Starting server")
 
         # we need this to ensure that the previous get_request finishes, and then the socket will close
@@ -222,6 +236,7 @@ class Esi(EsiAccess, Singleton):
             time.sleep(1)
 
         self.httpd = StoppableHTTPServer(('localhost', port), AuthHandler)
+        self.httpd.stopAfterLogin = not keepRunning
         port = self.httpd.socket.getsockname()[1]
         self.serverThread = threading.Thread(target=self.httpd.serve, args=(self.handleServerRequest,))
         self.serverThread.name = "SsoCallbackServer"
@@ -230,10 +245,19 @@ class Esi(EsiAccess, Singleton):
 
         return 'http://localhost:{}'.format(port)
 
-    def handleLogin(self, code):
-        auth_response, data = self.auth(code)
+    def findSsoCharacter(self, characterID, name, server):
+        """Character pyfa already has for an EVE login: by EVE character ID (survives renames), then by name"""
+        for char in self.getSsoCharacters():
+            if char.server == server and str(char.characterID) == str(characterID):
+                return char
+        return self.getSsoCharacter(name, server)
 
-        currentCharacter = self.getSsoCharacter(data['name'], self.server_base.name)
+    def handleLogin(self, code, codeVerifier=None):
+        """
+        Complete a login with the authorization code. Whichever character was picked on the EVE login page is
+        matched to the character pyfa already has (renewing its tokens), or added.
+        """
+        auth_response, data = self.auth(code, codeVerifier)
 
         sub_split = data["sub"].split(":")
 
@@ -241,8 +265,12 @@ class Esi(EsiAccess, Singleton):
             raise GenericSsoError("JWT sub does not contain the expected data. Contents: %s" % data["sub"])
 
         cid = sub_split[-1]
+        currentCharacter = self.findSsoCharacter(cid, data['name'], self.server_base.name)
         if currentCharacter is None:
             currentCharacter = SsoCharacter(cid, data['name'], config.getClientSecret(), self.server_base.name)
+        elif currentCharacter.characterName != data['name']:
+            pyfalog.info("Character {} was renamed to {}", currentCharacter.characterName, data['name'])
+            currentCharacter.characterName = data['name']
 
         Esi.update_token(currentCharacter, auth_response)
 
@@ -263,13 +291,15 @@ class Esi(EsiAccess, Singleton):
         except Exception:
             raise GenericSsoError("There was a problem decoding state parameter.")
 
-        if state != self.state:
-            pyfalog.warn("OAUTH state mismatch")
+        # Any login page opened in this session may come back, in any order
+        codeVerifier = self._pendingLogins.pop(state, None)
+        if codeVerifier is None:
+            pyfalog.warning("OAUTH state mismatch")
             raise GenericSsoError("OAUTH State Mismatch.")
 
         pyfalog.debug("Handling SSO login with: {0}", message)
 
-        self.handleLogin(message['code'])
+        self.handleLogin(message['code'], codeVerifier)
 
     def startTokenValidation(self, announce=True):
         """
