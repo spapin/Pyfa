@@ -31,6 +31,7 @@ pyfa.py ─ config.py (global mutable config: paths, cipher, logging, wx colours
   eos/db      SQLAlchemy engines/sessions, table+mapper definitions, queries, saveddata migrations
 ```
 
+Cleanup plan with measured leaks and phases: `plans/layering-cleanup.md`.
 Intended direction is gui → service → eos, but it leaks: `service/esi.py` imports `gui.*`, `service/port/efs.py`
 and `dna.py` import `gui.fitCommands.*`, nine `service` modules import `wx` (for `wx.CallAfter`, CommandProcessor),
 `config.py` imports `wx` and `eos.const`, and `eos/modifiedAttributeDict.py` imports `eos.db` queries. Don't add
