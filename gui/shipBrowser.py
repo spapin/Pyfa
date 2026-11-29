@@ -15,6 +15,7 @@ from gui.builtinShipBrowser.pfWidgetContainer import PFWidgetsContainer
 from gui.builtinShipBrowser.navigationPanel import NavigationPanel
 from gui.builtinShipBrowser.raceSelector import RaceSelector
 from gui.builtinShipBrowser.pfStaticText import PFStaticText
+from gui.builtinShipBrowser.shipTree import ShipTree
 
 pyfalog = Logger(__name__)
 
@@ -45,6 +46,10 @@ class ShipBrowser(wx.Panel):
 
         self.showRacesFilterInStage2Only = True
 
+        # Tree view replaces ship group / ship / fit card lists with one tree;
+        # search results and recent / imported fits are still shown as cards
+        self.treeView = bool(Fit.getInstance().serviceFittingOptions["shipBrowserTreeView"])
+
         for race in self.RACE_ORDER:
             if race:
                 self.racesFilter[race] = False
@@ -57,16 +62,20 @@ class ShipBrowser(wx.Panel):
         mainSizer.Add(self.navpanel, 0, wx.EXPAND)
 
         self.lpane = PFWidgetsContainer(self)
+        self.shipTree = ShipTree(self)
+        self.shipTree.Show(False)
         layout = wx.HORIZONTAL
 
         self.raceselect = RaceSelector(self, layout=layout, animate=False)
         container = wx.BoxSizer(wx.VERTICAL if layout == wx.HORIZONTAL else wx.HORIZONTAL)
 
         if layout == wx.HORIZONTAL:
+            container.Add(self.shipTree, 1, wx.EXPAND)
             container.Add(self.lpane, 1, wx.EXPAND)
             container.Add(self.raceselect, 0, wx.EXPAND)
         else:
             container.Add(self.raceselect, 0, wx.EXPAND)
+            container.Add(self.shipTree, 1, wx.EXPAND)
             container.Add(self.lpane, 1, wx.EXPAND)
 
         mainSizer.Add(container, 1, wx.EXPAND)
@@ -143,7 +152,53 @@ class ShipBrowser(wx.Panel):
     def GetRaceFilterState(self, race):
         return self.racesFilter[race]
 
+    def SetTreeView(self, enabled):
+        self.treeView = enabled
+        Fit.getInstance().serviceFittingOptions["shipBrowserTreeView"] = enabled
+        self.browseHist = []
+        self.navpanel.gotoStage(1, 0)
+
+    def _showTree(self, show):
+        if self.shipTree.IsShown() == show and self.lpane.IsShown() != show:
+            return
+        self.shipTree.Show(show)
+        self.lpane.Show(not show)
+        if show:
+            self.raceselect.Show(False)
+        self.Layout()
+
+    def treeStage(self, stage, data=None):
+        """
+        Show the tree in place of browsing stages 1-3. Stage data, when given, tells which
+        group (stage 2) or ship (stage 3) to reveal.
+        """
+        self.navpanel.ToggleRecentShips(False, False)
+        self.lpane.ShowLoading(False)
+        self._lastStage = self._activeStage
+        self._activeStage = 1
+        self.lastdata = 0
+        self.browseHist = [(1, 0)]
+
+        self.navpanel.ShowNewFitButton(True)
+        self.navpanel.ShowSwitchEmptyGroupsButton(True)
+        self._showTree(True)
+        self.shipTree.rebuild()
+
+        if stage == 2 and data is not None:
+            self.shipTree.revealGroup(data)
+        elif stage == 3 and data is not None:
+            fitID = self.fitIDMustEditName
+            if fitID != -1:
+                self.fitIDMustEditName = -1
+                self.shipTree.revealFit(fitID, data, editName=True)
+            else:
+                self.shipTree.revealShip(data)
+
     def stage1(self, event):
+        if self.treeView:
+            self.treeStage(1)
+            return
+        self._showTree(False)
         self.navpanel.ToggleRecentShips(False, False)
         self._lastStage = self._activeStage
         self._activeStage = 1
@@ -264,6 +319,11 @@ class ShipBrowser(wx.Panel):
         # if not back:
         #    self.browseHist.append( (1,0) )
 
+        if self.treeView:
+            self.treeStage(2, event.categoryID)
+            return
+        self._showTree(False)
+
         self._lastStage = self._activeStage
         self._activeStage = 2
         categoryID = event.categoryID
@@ -286,6 +346,10 @@ class ShipBrowser(wx.Panel):
         return info[1]
 
     def stage3(self, event):
+        if self.treeView:
+            self.treeStage(3, event.shipID)
+            return
+        self._showTree(False)
         self.navpanel.ToggleRecentShips(False, False)
         self.lpane.ShowLoading(False)
 
@@ -345,7 +409,7 @@ class ShipBrowser(wx.Panel):
         self.raceselect.RebuildRaces(self.RACE_ORDER)
 
     def searchStage(self, event):
-
+        self._showTree(False)
         self.lpane.ShowLoading(False)
 
         self.navpanel.ShowNewFitButton(False)
@@ -403,6 +467,7 @@ class ShipBrowser(wx.Panel):
         The import stage handles both displaying fits after importing as well as displaying recent fits. todo: need to
         reconcile these two better into a more uniform function, right now hacked together to get working
         """
+        self._showTree(False)
         self.lpane.ShowLoading(False)
 
         self.navpanel.ShowNewFitButton(False)

@@ -38,12 +38,18 @@ class NavigationPanel(SFItem.SFBrowserItem):
         recentImg = recentImg.AdjustChannels(1, 1, 1, 0.4)
         self.recentBmpD = wx.Bitmap(recentImg)
 
+        self.treeBmpH = BitmapLoader.getBitmap("market_small", "gui")
+        treeImg = BitmapLoader.getImage("market_small", "gui")
+        treeImg = treeImg.AdjustChannels(1, 1, 1, 0.4)
+        self.treeBmpD = wx.Bitmap(treeImg)
+
         self.resetBmp = self.AdjustChannels(self.resetBmpH)
         self.rewBmp = self.AdjustChannels(self.rewBmpH)
         self.searchBmp = self.AdjustChannels(self.searchBmpH)
         self.switchBmp = self.AdjustChannels(self.switchBmpH)
         self.recentBmp = self.AdjustChannels(self.recentBmpH)
         self.newBmp = self.AdjustChannels(self.newBmpH)
+        self.treeBmp = self.AdjustChannels(self.treeBmpH)
 
         self.toolbar.AddButton(self.resetBmp, _t("Ship groups"), clickCallback=self.OnHistoryReset,
                                hoverBitmap=self.resetBmpH)
@@ -56,6 +62,11 @@ class NavigationPanel(SFItem.SFBrowserItem):
         self.btnRecent = self.toolbar.AddButton(self.recentBmpD, _t("Recent Fits"),
                                                 clickCallback=self.ToggleRecentShips, hoverBitmap=self.recentBmpH,
                                                 show=True)
+
+        self.btnTree = self.toolbar.AddButton(self.treeBmpD, _t("Tree view"),
+                                              clickCallback=self.ToggleTreeView, hoverBitmap=self.treeBmpH,
+                                              show=True)
+        self.UpdateTreeButton()
 
         modifier = "CTRL" if 'wxMac' not in wx.PlatformInfo else "CMD"
         self.toolbar.AddButton(self.searchBmp, _t("Search fittings") + " ({}+F)".format(modifier), clickCallback=self.ToggleSearchBox,
@@ -141,6 +152,20 @@ class NavigationPanel(SFItem.SFBrowserItem):
                 fits = sFit.getRecentFits()
                 wx.PostEvent(self.shipBrowser, ImportSelected(fits=fits, back=True, recent=True))
 
+    def UpdateTreeButton(self):
+        # Called from constructor too, before self.shipBrowser is assigned
+        if self.Parent.treeView:
+            self.btnTree.label = _t("Card view")
+            self.btnTree.normalBmp = self.treeBmp
+        else:
+            self.btnTree.label = _t("Tree view")
+            self.btnTree.normalBmp = self.treeBmpD
+
+    def ToggleTreeView(self):
+        self.shipBrowser.SetTreeView(not self.shipBrowser.treeView)
+        self.UpdateTreeButton()
+        self.Refresh()
+
     def ToggleEmptyGroupsView(self):
         if self.shipBrowser.filterShipsWithNoFits:
             self.shipBrowser.filterShipsWithNoFits = False
@@ -168,6 +193,9 @@ class NavigationPanel(SFItem.SFBrowserItem):
         self.Refresh()
 
     def OnNewFitting(self):
+        if self.shipBrowser.treeView and self.shipBrowser.shipTree.IsShown():
+            self.shipBrowser.shipTree.newFit()
+            return
         stage = self.Parent.GetActiveStage()
         if stage == 3:
             shipID = self.Parent.GetStageData(stage)

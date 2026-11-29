@@ -90,6 +90,7 @@ class Fit:
             "priceSystem": "Jita",
             "priceSource": "fuzzwork market",
             "showShipBrowserTooltip": True,
+            "shipBrowserTreeView": False,
             "marketSearchDelay": 250,
             "ammoChangeAll": False,
             "additionsLabels": 1,
