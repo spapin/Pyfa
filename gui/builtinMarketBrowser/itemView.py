@@ -7,6 +7,7 @@ from config import slotColorMap, slotColorMapDark
 from eos.saveddata.module import Module
 from gui.builtinMarketBrowser.events import ItemSelected, RECENTLY_USED_MODULES, CHARGES_FOR_FIT
 from gui.builtinViewColumns.omega import Omega as OmegaCol
+from gui.builtinViewColumns.price import ItemPrice as ItemPriceCol
 from gui.contextMenu import ContextMenu
 from gui.display import Display
 from gui.utils.staticHelpers import DragDropHelper
@@ -14,6 +15,7 @@ from gui.utils.dark import isDark
 from service.fit import Fit
 from service.market import Market
 from service.ammo import Ammo
+from service.price import Price
 
 
 pyfalog = Logger(__name__)
@@ -21,11 +23,16 @@ pyfalog = Logger(__name__)
 
 class ItemView(Display):
 
+    # Max amount of listed items to request prices for at once
+    PRICE_PREFETCH_LIMIT = 200
+
     DEFAULT_COLS = ["Omega",
                     "Base Icon",
                     "Base Name",
+                    "Meta",
                     "attr:power,,,True",
-                    "attr:cpu,,,True"]
+                    "attr:cpu,,,True",
+                    "Item Price"]
 
     def __init__(self, parent, marketBrowser):
         Display.__init__(self, parent, style=wx.LC_SINGLE_SEL)
@@ -56,11 +63,17 @@ class ItemView(Display):
         self.Bind(wx.EVT_LIST_ITEM_ACTIVATED, self.itemActivated)
         self.Bind(wx.EVT_LIST_BEGIN_DRAG, self.startDrag)
         self.Bind(wx.EVT_SYS_COLOUR_CHANGED, self.OnSysColorChanged)
+        self.Bind(wx.EVT_LIST_COL_CLICK, self.onColumnClick)
 
         # the "charges for active fitting" needs to listen to fitting changes
         self.mainFrame.Bind(GE.FIT_CHANGED, self.fitChanged)
 
         self.active = []
+        # IDs of listed items whose prices are being fetched right now
+        self.pricePending = set()
+        # Column sorting chosen by clicking headers; None means default market ordering
+        self.sortKey = self.marketBrowser.settings.get('marketSortColumn')
+        self.sortAscending = self.marketBrowser.settings.get('marketSortAscending')
         self.updateOmegaColumn()
 
     def updateOmegaColumn(self):
@@ -70,6 +83,72 @@ class ItemView(Display):
             self.insertColumnBySpec(0, "Omega")
         elif not show and omega_idx is not None:
             self.removeColumn(self.activeColumns[omega_idx])
+        # Column indices may have shifted
+        self.updateSortIndicator()
+
+    # ---- Sorting by column ----
+
+    @staticmethod
+    def columnKey(col):
+        """Stable identifier of a column, as indices shift when optional columns are toggled"""
+        info = getattr(col, "info", None)
+        return "{}:{}".format(col.name, info.name) if info is not None else col.name
+
+    def sortColumnIndex(self):
+        if self.sortKey is None:
+            return None
+        for i, col in enumerate(self.activeColumns):
+            if self.columnKey(col) == self.sortKey:
+                return i
+        return None
+
+    def onColumnClick(self, event):
+        idx = event.GetColumn()
+        if idx < 0 or idx >= len(self.activeColumns) or not self.activeColumns[idx].sortable:
+            return
+        key = self.columnKey(self.activeColumns[idx])
+        # Cycle: ascending -> descending -> default market order
+        if self.sortKey != key:
+            self.sortKey, self.sortAscending = key, True
+        elif self.sortAscending:
+            self.sortAscending = False
+        else:
+            self.sortKey, self.sortAscending = None, True
+        self.marketBrowser.settings.set('marketSortColumn', self.sortKey)
+        self.marketBrowser.settings.set('marketSortAscending', self.sortAscending)
+        self.updateSortIndicator()
+        if self.active:
+            self.unselectAll()
+            self.refresh(self.active)
+
+    def updateSortIndicator(self):
+        # Arrow is put into header text: native sort indicator (ShowSortIndicator) replaces
+        # header image on MSW, and PG / CPU / price columns have only an image as header
+        idx = self.sortColumnIndex()
+        for i, col in enumerate(self.activeColumns):
+            text = col.columnText
+            if i == idx:
+                arrow = "▲" if self.sortAscending else "▼"
+                text = "{} {}".format(text, arrow) if text else arrow
+            info = wx.ListItem()
+            info.SetMask(wx.LIST_MASK_TEXT)
+            info.SetText(text)
+            self.SetColumn(i, info)
+
+    def sortItems(self, items):
+        """Sort items in place: market ordering first, then by the chosen column if any"""
+        if self.marketBrowser.mode != 'recent':
+            items.sort(key=self.sMkt.itemSort)
+        idx = self.sortColumnIndex()
+        if idx is None:
+            return
+        col = self.activeColumns[idx]
+        values = {id(item): col.getSortValue(item) for item in items}
+        # Rows without value always go last; sort is stable, so ties keep market ordering
+        present = [item for item in items if values[id(item)] is not None]
+        missing = [item for item in items if values[id(item)] is None]
+        present.sort(key=lambda item: values[id(item)], reverse=not self.sortAscending)
+        items[:] = present + missing
 
     def delaySearch(self, evt):
         sFit = Fit.getInstance()
@@ -143,6 +222,11 @@ class ItemView(Display):
                     if not btn.GetValue():
                         btn.setUserSelection(True)
             self.filterItemStore()
+        elif context == 'filter':
+            # Previously selected group got hidden by slot filter change, nothing to list
+            self.updateItemStore(set())
+            self.setToggles()
+            self.filterItemStore()
 
     def getChargesForActiveFit(self): 
         fitId = self.mainFrame.getActiveFit()
@@ -180,7 +264,20 @@ class ItemView(Display):
         self.filterItemStore()
 
     def updateItemStore(self, items):
+        # Slot filter is applied here rather than in filterItems(), so that meta buttons
+        # only offer metas which have items fitting the slot
+        slotFilter = self.marketBrowser.slotFilter
+        if slotFilter is not None:
+            # List keeps order, which matters for recently used items
+            items = [item for item in items if item is not None and item.ID in slotFilter.itemIDs]
         self.unfilteredStore = items
+
+    def reloadItems(self):
+        """Re-run whatever produced current list (search or tree selection), e.g. after slot filter change"""
+        if self.marketBrowser.mode == 'search':
+            self.scheduleSearch()
+        else:
+            self.selectionMade('filter')
 
     def filterItemStore(self):
         filteredItems = self.filterItems()
@@ -280,19 +377,55 @@ class ItemView(Display):
         if len(items) > 0:
             # Clear selection
             self.unselectAll()
-            # Perform sorting, using item's meta levels besides other stuff
-            if self.marketBrowser.mode != 'recent':
-                items.sort(key=self.sMkt.itemSort)
+            self.sortItems(items)
         # Mark current item list as active
         self.active = items
         # Show them
         Display.populate(self, items)
 
+    def update(self, stuff, dirtyRows=None, dirtyColumns=None):
+        # Request prices first, so that the price column shows which ones are on their way
+        if stuff is not None:
+            self.prefetchPrices(stuff)
+        Display.update(self, stuff, dirtyRows=dirtyRows, dirtyColumns=dirtyColumns)
+
+    def prefetchPrices(self, items):
+        """
+        Request prices of listed items in background. Cached prices which are still valid are not
+        requested again. Besides the price column here, this makes them known (and shown in the
+        fitting window right away) by the time any of them gets added to a fit.
+        """
+        toFetch = []
+        for item in items:
+            if item.ID in self.pricePending or not item.marketGroupID or item.price.isValid():
+                continue
+            toFetch.append(item)
+            if len(toFetch) >= self.PRICE_PREFETCH_LIMIT:
+                break
+        if not toFetch:
+            return
+        pyfalog.debug("Prefetching prices for {} market items", len(toFetch))
+        self.pricePending.update(item.ID for item in toFetch)
+
+        def onPricesFetched(requests):
+            if not self:
+                return
+            self.pricePending.difference_update(item.ID for item in toFetch)
+            colIdx = self.getColIndex(ItemPriceCol)
+            if colIdx is None or not self.active:
+                return
+            if self.sortColumnIndex() == colIdx:
+                # New prices may reorder rows, so everything has to be redrawn
+                self.unselectAll()
+                self.refresh(self.active)
+            else:
+                self.refresh(self.active, dirtyColumns={colIdx})
+
+        Price.getInstance().getPrices(toFetch, onPricesFetched)
+
     def refresh(self, items, dirtyRows=None, dirtyColumns=None):
         if len(items) > 1:
-            # Re-sort stuff
-            if self.marketBrowser.mode != 'recent':
-                items.sort(key=self.sMkt.itemSort)
+            self.sortItems(items)
         for i, item in enumerate(items[:9]):
             # set shortcut info for first 9 modules
             item.marketShortcut = i + 1

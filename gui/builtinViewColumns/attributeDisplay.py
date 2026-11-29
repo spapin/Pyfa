@@ -98,6 +98,16 @@ class AttributeDisplay(ViewColumn):
     def getImageId(self, mod):
         return -1
 
+    def getSortValue(self, mod):
+        if hasattr(mod, "item"):
+            value = mod.getModifiedItemAttr(self.info.name, None)
+        elif getattr(self, "direct", False):
+            info = getattr(self, "directInfo", None)
+            value = info.get(mod.ID) if info else None
+        else:
+            value = mod.getAttribute(self.info.name)
+        return value if isinstance(value, (int, float)) else None
+
     def getToolTip(self, stuff):
         if self.info.name == "cpu":
             return "CPU"

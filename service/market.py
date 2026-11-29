@@ -20,7 +20,7 @@
 import queue
 import re
 import threading
-from collections import OrderedDict
+from collections import OrderedDict, namedtuple
 from itertools import chain
 
 # noinspection PyPackageRequirements
@@ -30,6 +30,7 @@ from sqlalchemy.sql import or_
 
 import config
 import eos.db
+from eos.const import FittingHardpoint, FittingSlot
 from eos.gamedata import Category as types_Category, Group as types_Group, Item as types_Item, MarketGroup as types_MarketGroup, \
     MetaGroup as types_MetaGroup
 from service import conversions
@@ -42,6 +43,10 @@ _t = wx.GetTranslation
 
 # Event which tells threads dependent on Market that it's initialized
 mktRdy = threading.Event()
+
+# Static fitting data of an item, used to check if it can go into a slot (see Market.getSlotCompatibleItems)
+SlotIndexEntry = namedtuple(
+    'SlotIndexEntry', ('item', 'slot', 'hardpoint', 'shipTypes', 'shipGroups', 'rigSize', 'volume', 'isStandup'))
 
 
 class RegexTokenizationError(Exception):
@@ -860,6 +865,113 @@ class Market:
             root.add(mg)
 
         return root
+
+    # ---- Compatibility of market items with fitting slots ----
+
+    SLOT_EFFECTS = {
+        "hiPower": FittingSlot.HIGH,
+        "medPower": FittingSlot.MED,
+        "loPower": FittingSlot.LOW,
+        "rigSlot": FittingSlot.RIG,
+        "subSystem": FittingSlot.SUBSYSTEM,
+        "serviceSlot": FittingSlot.SERVICE}
+    HARDPOINT_EFFECTS = {
+        "turretFitted": FittingHardpoint.TURRET,
+        "launcherFitted": FittingHardpoint.MISSILE}
+
+    def __getSlotIndex(self):
+        """
+        Static per-item fitting data of all fittable market items, keyed by type ID. Built once with
+        a couple of bulk queries, because going through items' lazy-loaded effects / attributes
+        takes seconds for thousands of modules.
+        """
+        index = getattr(self, "_slotIndex", None)
+        if index is not None:
+            return index
+        items = {}
+        for catName in ("Module", "Subsystem", "Structure Module"):
+            cat = self.getCategory(catName)
+            if cat is None:
+                continue
+            for group in self.getGroupsByCategory(cat):
+                for item in self.getItemsByGroup(group):
+                    if self.getMarketGroupByItem(item) is not None:
+                        items[item.ID] = item
+        slots = {}
+        hardpoints = {}
+        for typeID, effectName in eos.db.directEffectRequest(set(self.SLOT_EFFECTS) | set(self.HARDPOINT_EFFECTS)):
+            if typeID not in items:
+                continue
+            if effectName in self.SLOT_EFFECTS:
+                slots[typeID] = self.SLOT_EFFECTS[effectName]
+            else:
+                hardpoints[typeID] = self.HARDPOINT_EFFECTS[effectName]
+        # Attributes which restrict where item can be fit, see eos Fit.canFit() and Module.fits()
+        attrNames = {}
+        for info in chain(eos.db.getAttributeInfosByPrefix("canFitShip"),
+                          (eos.db.getAttributeInfo(n) for n in ("fitsToShipType", "rigSize", "volume"))):
+            if info is not None:
+                attrNames[info.ID] = info.name
+        attrs = {}
+        for typeID, attrID, value in eos.db.directAttributeRequest(tuple(slots), tuple(attrNames)):
+            attrs.setdefault(typeID, {})[attrNames[attrID]] = value
+        index = {}
+        for typeID, slot in slots.items():
+            itemAttrs = attrs.get(typeID, {})
+            shipTypes = {int(v) for n, v in itemAttrs.items() if n.startswith("canFitShipType") or n == "fitsToShipType"}
+            shipGroups = {int(v) for n, v in itemAttrs.items() if n.startswith("canFitShipGroup")}
+            index[typeID] = SlotIndexEntry(
+                item=items[typeID], slot=slot, hardpoint=hardpoints.get(typeID, FittingHardpoint.NONE),
+                shipTypes=frozenset(shipTypes), shipGroups=frozenset(shipGroups),
+                rigSize=itemAttrs.get("rigSize"), volume=itemAttrs.get("volume", 0),
+                isStandup=items[typeID].category.name == "Structure Module")
+        self._slotIndex = index
+        return index
+
+    def getSlotCompatibleItems(self, fit, slot):
+        """
+        Items which can be put into an empty slot of given type on the fit. Applies the same static rules
+        as Module.fits() (ship restrictions, structure vs ship, capital size, rig size) plus free hardpoints;
+        ignores rules which depend on what else is fitted, like max group fitted.
+        """
+        from eos.saveddata.citadel import Citadel
+        ship = fit.ship
+        isCitadel = isinstance(ship, Citadel)
+        isCapital = isCitadel or ship.getModifiedItemAttr("isCapitalSize", 0) == 1
+        shipRigSize = ship.getModifiedItemAttr("rigSize")
+        shipTypeID = ship.item.ID
+        shipGroupID = ship.item.group.ID
+        freeHardpoints = {
+            FittingHardpoint.TURRET: fit.getHardpointsFree(FittingHardpoint.TURRET),
+            FittingHardpoint.MISSILE: fit.getHardpointsFree(FittingHardpoint.MISSILE)}
+        result = []
+        for entry in self.__getSlotIndex().values():
+            if entry.slot != slot:
+                continue
+            if not fit.ignoreRestrictions:
+                if (entry.shipTypes or entry.shipGroups) and \
+                        shipTypeID not in entry.shipTypes and shipGroupID not in entry.shipGroups:
+                    continue
+                if entry.isStandup is not isCitadel:
+                    continue
+                if not isCapital and entry.volume >= 4000:
+                    continue
+                if slot == FittingSlot.RIG and entry.rigSize != shipRigSize:
+                    continue
+                if entry.hardpoint != FittingHardpoint.NONE and freeHardpoints[entry.hardpoint] < 1:
+                    continue
+            result.append(entry.item)
+        return result
+
+    def getMarketGroupIDsForItems(self, items):
+        """IDs of market groups (including all their parents) under which given items are shown"""
+        groupIDs = set()
+        for item in items:
+            mg = self.getMarketGroupByItem(item)
+            while mg is not None and mg.ID not in groupIDs:
+                groupIDs.add(mg.ID)
+                mg = mg.parent
+        return groupIDs
 
     def getShipRoot(self):
         cat1 = self.getCategory("Ship")

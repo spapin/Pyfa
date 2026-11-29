@@ -442,6 +442,20 @@ def directAttributeRequest(itemIDs, attrIDs):
     return result
 
 
+def directEffectRequest(effectNames):
+    """Get (type ID, effect name) pairs for all types which have any of given effects"""
+    from eos.db.gamedata.effect import effects_table, typeeffects_table
+    q = (select(typeeffects_table.c.typeID, effects_table.c.effectName)
+         .select_from(typeeffects_table.join(effects_table, typeeffects_table.c.effectID == effects_table.c.effectID))
+         .where(effects_table.c.effectName.in_(tuple(effectNames))))
+    return get_gamedata_session().execute(q).fetchall()
+
+
+def getAttributeInfosByPrefix(prefix):
+    """Get infos of all attributes whose name starts with given prefix"""
+    return get_gamedata_session().query(AttributeInfo).filter(AttributeInfo.name.like("{}%".format(prefix))).all()
+
+
 def getAbyssalTypes():
     return set([r.resultingTypeID for r in get_gamedata_session().query(DynamicItem.resultingTypeID).distinct()])
 

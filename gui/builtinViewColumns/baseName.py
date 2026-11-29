@@ -143,5 +143,11 @@ class BaseName(ViewColumn):
 
             return item.name
 
+    def getSortValue(self, stuff):
+        # Not using getText(): it consumes market shortcut markers and adds amounts / prefixes
+        item = getattr(stuff, "item", stuff)
+        name = getattr(item, "name", None)
+        return name.lower() if name else None
+
 
 BaseName.register()

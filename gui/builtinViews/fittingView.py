@@ -43,6 +43,7 @@ from gui.utils.staticHelpers import DragDropHelper
 from gui.utils.dark import isDark
 from service.fit import Fit
 from service.market import Market
+from service.settings import MarketPriceSettings
 from config import slotColorMap, slotColorMapDark, errColor, errColorDark
 from gui.fitCommands.helpers import getSimilarModPositions
 
@@ -188,9 +189,65 @@ class FittingView(d.Display):
         self.Bind(wx.EVT_MOTION, self.OnMouseMove)
         self.Bind(wx.EVT_LEAVE_WINDOW, self.OnLeaveWindow)
         self.Bind(wx.EVT_SYS_COLOUR_CHANGED, self.OnSysColorChanged)
+        self.Bind(wx.EVT_LIST_ITEM_SELECTED, self.scheduleMarketSlotFilter)
         self.parent.Bind(EVT_NOTEBOOK_PAGE_CHANGED, self.pageChanged)
+        self._slotFilterPending = False
         pyfalog.debug("------------------ new fitting view -------------------")
         pyfalog.debug(self)
+
+    def scheduleMarketSlotFilter(self, event):
+        event.Skip()
+        # Selecting a range fires an event per row; evaluate selection once it settles
+        if not self._slotFilterPending:
+            self._slotFilterPending = True
+            wx.CallAfter(self.updateMarketSlotFilter)
+
+    def updateMarketSlotFilter(self):
+        """
+        Selecting empty slots (or a rack header) of one kind makes market show only items which fit there;
+        selecting a fitted module stops that, and if market is the visible browser, opens module's market group.
+        """
+        self._slotFilterPending = False
+        if not self or self.mods is None:
+            return
+        settings = MarketPriceSettings.getInstance()
+        slots = set()
+        fitted = []
+        for row in self.getSelectedRows():
+            try:
+                mod = self.mods[row]
+            except IndexError:
+                continue
+            if not isinstance(mod, Module):
+                continue
+            if mod.isEmpty:
+                slots.add(mod.slot)
+            else:
+                fitted.append(mod)
+        if not slots and not fitted:
+            return
+        marketBrowser = self.mainFrame.marketBrowser
+        if fitted:
+            marketBrowser.clearSlotFilter()
+            if len(fitted) == 1 and not slots and settings.get('marketJumpOnModuleSelect'):
+                self.jumpMarketToModule(fitted[0])
+        elif not settings.get('marketSlotFilter'):
+            return
+        elif len(slots) != 1:
+            marketBrowser.clearSlotFilter()
+        else:
+            marketBrowser.setSlotFilter(self.activeFitID, slots.pop())
+
+    def jumpMarketToModule(self, mod):
+        """Show module's market group, but only when market is the browser user is looking at"""
+        if self.mainFrame.notebookBrowsers.GetCurrentPage() is not self.mainFrame.marketBrowser:
+            return
+        item = mod.baseItem if mod.isMutated else mod.item
+        mktGrp = Market.getInstance().getMarketGroupByItem(item)
+        # 1663 is Special Edition Festival Assets, market tree has no root group for it
+        if mktGrp is None or mktGrp.ID == 1663:
+            return
+        self.mainFrame.marketBrowser.jump(item)
 
     def updateOmegaColumn(self):
         show = Fit.getInstance().serviceFittingOptions["showOmegaIcons"]

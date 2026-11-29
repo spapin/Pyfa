@@ -13,6 +13,7 @@ from gui.viewColumn import ViewColumn
 
 class BaseIcon(ViewColumn):
     name = "Base Icon"
+    sortable = False
 
     def __init__(self, fittingView, params):
         ViewColumn.__init__(self, fittingView)

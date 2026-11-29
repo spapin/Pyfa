@@ -8,6 +8,7 @@ from gui.viewColumn import ViewColumn
 
 class Omega(ViewColumn):
     name = "Omega"
+    sortable = False
 
     def __init__(self, fittingView, params):
         ViewColumn.__init__(self, fittingView)

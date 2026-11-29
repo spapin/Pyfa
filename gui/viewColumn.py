@@ -29,6 +29,8 @@ class ViewColumn:
     """
     columns = {}
     proportionWidth = 1
+    # Whether views which support sorting by column may sort by this one
+    sortable = True
 
     def __init__(self, fittingView):
         self.fittingView = fittingView
@@ -59,6 +61,20 @@ class ViewColumn:
     def getImageId(self, mod):
         return -1
 
+    def getPendingText(self, mod):
+        """Text shown while value requested via delayedText() is being fetched"""
+        return "\u21bb"
+
+    def getSortValue(self, mod):
+        """
+        Value to sort rows by this column. None means "no value", such rows go last
+        regardless of sort direction. Defaults to case-insensitive displayed text.
+        """
+        text = self.getText(mod)
+        if not text or not isinstance(text, str):
+            return None
+        return text.lower()
+
     @staticmethod
     def getParameters():
         return tuple()
@@ -85,6 +101,7 @@ from gui.builtinViewColumns import (  # noqa: E402, F401
     graphLineStyle,
     heat,
     maxRange,
+    metaInfo,
     misc,
     omega,
     price,

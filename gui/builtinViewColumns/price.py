@@ -70,6 +70,13 @@ class Price(ViewColumn):
 
         return formatPrice(stuff, priceObj)
 
+    def getPendingText(self, stuff):
+        # While price is being refreshed, keep showing the last known one (if any)
+        priceObj = stuff.item.price
+        if priceObj.price:
+            return formatPrice(stuff, priceObj)
+        return ViewColumn.getPendingText(self, stuff)
+
     def delayedText(self, mod, display, colItem):
         sPrice = ServicePrice.getInstance()
 
@@ -89,3 +96,25 @@ class Price(ViewColumn):
 
 
 Price.register()
+
+
+class ItemPrice(Price):
+    """
+    Price of a plain item (market lists). Never requests a delayed update on its own: the list
+    fetches prices for what it shows, and re-renders this column once they arrive.
+    """
+    name = "Item Price"
+
+    def getText(self, item):
+        priceObj = item.price
+        if priceObj.price or priceObj.status in (PriceStatus.fetchFail, PriceStatus.fetchTimeout):
+            return formatPrice(item, priceObj)
+        if item.ID in getattr(self.fittingView, "pricePending", ()):
+            return ViewColumn.getPendingText(self, item)
+        return ""
+
+    def getSortValue(self, item):
+        return item.price.price or None
+
+
+ItemPrice.register()

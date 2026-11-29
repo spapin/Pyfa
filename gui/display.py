@@ -312,7 +312,7 @@ class Display(wx.ListCtrl):
                 newText = col.getText(st)
                 if newText is False:
                     col.delayedText(st, self, colItem)
-                    newText = "\u21bb"
+                    newText = col.getPendingText(st)
                 newColor = self.columnBackground(colItem, st)
 
                 newImageId = col.getImageId(st)

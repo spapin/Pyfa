@@ -54,6 +54,19 @@ class PFMarketPref(PreferenceView):
         self.cbMarketShortcuts.SetValue(self.sFit.serviceFittingOptions["showMarketShortcuts"] or False)
         self.cbMarketShortcuts.Bind(wx.EVT_CHECKBOX, self.onCBShowShortcuts)
 
+        self.cbSlotFilter = wx.CheckBox(panel, wx.ID_ANY, _t("Selecting an empty slot shows only items which fit it"),
+                                        wx.DefaultPosition, wx.DefaultSize, 0)
+        mainSizer.Add(self.cbSlotFilter, 0, wx.EXPAND | wx.TOP | wx.RIGHT, 10)
+        self.cbSlotFilter.SetValue(bool(self.priceSettings.get('marketSlotFilter')))
+        self.cbSlotFilter.Bind(wx.EVT_CHECKBOX, self.onCBSlotFilter)
+
+        self.cbJumpOnSelect = wx.CheckBox(panel, wx.ID_ANY, _t("Selecting a fitted module opens its market group"),
+                                          wx.DefaultPosition, wx.DefaultSize, 0)
+        mainSizer.Add(self.cbJumpOnSelect, 0, wx.EXPAND | wx.TOP | wx.RIGHT, 10)
+        self.cbJumpOnSelect.SetValue(bool(self.priceSettings.get('marketJumpOnModuleSelect')))
+        self.cbJumpOnSelect.Bind(wx.EVT_CHECKBOX, lambda event: self.priceSettings.set(
+            'marketJumpOnModuleSelect', self.cbJumpOnSelect.GetValue()))
+
         priceSizer = wx.BoxSizer(wx.HORIZONTAL)
         self.stDefaultSystem = wx.StaticText(panel, wx.ID_ANY, _t("Default Market Prices:"), wx.DefaultPosition, wx.DefaultSize, 0)
         self.stDefaultSystem.Wrap(-1)
@@ -126,6 +139,12 @@ class PFMarketPref(PreferenceView):
 
     def onCBShowShortcuts(self, event):
         self.sFit.serviceFittingOptions["showMarketShortcuts"] = self.cbMarketShortcuts.GetValue()
+
+    def onCBSlotFilter(self, event):
+        enabled = self.cbSlotFilter.GetValue()
+        self.priceSettings.set('marketSlotFilter', enabled)
+        if not enabled:
+            self.mainFrame.marketBrowser.clearSlotFilter()
 
     def getImage(self):
         return BitmapLoader.getBitmap("settings_market", "gui")

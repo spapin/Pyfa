@@ -17,19 +17,29 @@
 # along with pyfa.  If not, see <http://www.gnu.org/licenses/>.
 # =============================================================================
 
+from collections import namedtuple
+
 # noinspection PyPackageRequirements
 import wx
 
+import gui.globalEvents as GE
+import gui.mainFrame
+from eos.const import FittingSlot
 from gui.builtinMarketBrowser.searchBox import SearchBox
 from gui.builtinMarketBrowser.itemView import ItemView
 from gui.builtinMarketBrowser.metaButton import MetaButton
 from gui.builtinMarketBrowser.marketTree import MarketTree
+from service.fit import Fit
 from service.market import Market
 from service.settings import MarketPriceSettings
 
 from logbook import Logger
 
 pyfalog = Logger(__name__)
+_t = wx.GetTranslation
+
+# Market shows only items which fit an empty slot of given type on the fit
+SlotFilter = namedtuple('SlotFilter', ('fitID', 'slot', 'itemIDs', 'groupIDs'))
 
 
 class MarketBrowser(wx.Panel):
@@ -45,6 +55,20 @@ class MarketBrowser(wx.Panel):
         # Add a search box on top
         self.search = SearchBox(self)
         vbox.Add(self.search, 0, wx.EXPAND)
+
+        # Bar telling that market shows only items for a fitting slot, with a way to stop that
+        self.slotFilter = None
+        self.slotFilterBar = wx.Panel(self)
+        barSizer = wx.BoxSizer(wx.HORIZONTAL)
+        self.slotFilterLabel = wx.StaticText(self.slotFilterBar, wx.ID_ANY, "")
+        barSizer.Add(self.slotFilterLabel, 1, wx.ALIGN_CENTER_VERTICAL | wx.LEFT, 5)
+        clearBtn = wx.Button(self.slotFilterBar, wx.ID_ANY, _t("Show all"), style=wx.BU_EXACTFIT)
+        clearBtn.SetToolTip(_t("Stop showing only items which fit the selected slot"))
+        clearBtn.Bind(wx.EVT_BUTTON, lambda event: self.clearSlotFilter())
+        barSizer.Add(clearBtn, 0, wx.ALL, 2)
+        self.slotFilterBar.SetSizer(barSizer)
+        self.slotFilterBar.Hide()
+        vbox.Add(self.slotFilterBar, 0, wx.EXPAND)
 
         self.splitter = wx.SplitterWindow(self, style=wx.SP_LIVE_UPDATE)
         vbox.Add(self.splitter, 1, wx.EXPAND)
@@ -81,6 +105,71 @@ class MarketBrowser(wx.Panel):
 
         p.SetMinSize((wx.SIZE_AUTO_WIDTH, btn.GetSize()[1] + 5))
 
+        self.mainFrame = gui.mainFrame.MainFrame.getInstance()
+        self.mainFrame.Bind(GE.FIT_CHANGED, self.onFitChangedSlotFilter)
+
+    # ---- Filtering by fitting slot ----
+
+    SLOT_LABELS = {
+        FittingSlot.HIGH: "High slot",
+        FittingSlot.MED: "Mid slot",
+        FittingSlot.LOW: "Low slot",
+        FittingSlot.RIG: "Rig slot",
+        FittingSlot.SUBSYSTEM: "Subsystem slot",
+        FittingSlot.SERVICE: "Service slot"}
+
+    def setSlotFilter(self, fitID, slot):
+        """Show only items (and market groups leading to them) which fit given empty slot of the fit"""
+        if slot not in self.SLOT_LABELS:
+            self.clearSlotFilter()
+            return
+        fit = Fit.getInstance().getFit(fitID)
+        if fit is None or fit.ship is None:
+            self.clearSlotFilter()
+            return
+        items = self.sMkt.getSlotCompatibleItems(fit, slot)
+        newFilter = SlotFilter(
+            fitID=fitID, slot=slot,
+            itemIDs=frozenset(item.ID for item in items),
+            groupIDs=frozenset(self.sMkt.getMarketGroupIDsForItems(items)))
+        oldFilter = self.slotFilter
+        if newFilter == oldFilter:
+            return
+        self.slotFilter = newFilter
+        label = _t("{slot} items for {ship} ({count})").format(
+            slot=_t(self.SLOT_LABELS[slot]), ship=fit.ship.item.name, count=len(newFilter.itemIDs))
+        self.slotFilterLabel.SetLabel(label)
+        self.slotFilterLabel.SetToolTip(label)
+        if not self.slotFilterBar.IsShown():
+            self.slotFilterBar.Show()
+            self.Layout()
+        # Tree structure only depends on market groups; skip rebuilding it if those didn't change
+        if oldFilter is None or oldFilter.groupIDs != newFilter.groupIDs:
+            self.marketView.rebuild()
+        self.itemView.reloadItems()
+
+    def clearSlotFilter(self):
+        if self.slotFilter is None:
+            return
+        self.slotFilter = None
+        self.slotFilterBar.Hide()
+        self.Layout()
+        self.marketView.rebuild()
+        self.itemView.reloadItems()
+
+    def onFitChangedSlotFilter(self, event):
+        event.Skip()
+        slotFilter = self.slotFilter
+        if slotFilter is None:
+            return
+        activeFitID = self.mainFrame.getActiveFit()
+        if activeFitID != slotFilter.fitID:
+            # Filter was made for a fit which is not shown anymore
+            self.clearSlotFilter()
+        elif slotFilter.fitID in getattr(event, "fitIDs", ()):
+            # Free hardpoints etc. may have changed
+            self.setSlotFilter(slotFilter.fitID, slotFilter.slot)
+
     def toggleMetaButton(self, event):
         """Process clicks on toggle buttons"""
         clickedBtn = event.EventObject
@@ -101,6 +190,9 @@ class MarketBrowser(wx.Panel):
             self.itemView.filterItemStore()
 
     def jump(self, item):
+        # Item's market group may be hidden by slot filter
+        if self.slotFilter is not None and item.ID not in self.slotFilter.itemIDs:
+            self.clearSlotFilter()
         self.mode = 'normal'
         self.marketView.jump(item)
         setting = self.settings.get('marketMGJumpMode')

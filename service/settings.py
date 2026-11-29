@@ -465,7 +465,14 @@ class MarketPriceSettings:
             "marketMGJumpMode": 0,
             "marketMGEmptyMode": 1,
             "marketMGSearchMode": 0,
-            "marketMGMarketSelectMode": 0
+            "marketMGMarketSelectMode": 0,
+            # Market item list sorting by column (column key, see ItemView.columnKey), None = market order
+            "marketSortColumn": None,
+            "marketSortAscending": True,
+            # Selecting an empty slot in fitting view filters market to items fitting it
+            "marketSlotFilter": True,
+            # Selecting a fitted module while market browser is shown opens module's market group
+            "marketJumpOnModuleSelect": True,
         }
 
         self.PriceMenuDefaultSettings = SettingsProvider.getInstance().getSettings("pyfaPriceMenuSettings",
