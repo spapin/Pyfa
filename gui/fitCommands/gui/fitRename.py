@@ -1,10 +1,10 @@
 import wx
 
-import eos.db
 import gui.globalEvents as GE
 import gui.mainFrame
 from service.fitOps.calc.fitRename import CalcFitRenameCommand
 from service.fitOps import InternalCommandHistory
+from service.fit import Fit
 
 
 class GuiRenameFitCommand(wx.Command):
@@ -18,12 +18,12 @@ class GuiRenameFitCommand(wx.Command):
     def Do(self):
         cmd = CalcFitRenameCommand(fitID=self.fitID, name=self.name)
         success = self.internalHistory.submit(cmd)
-        eos.db.commit()
+        Fit.commit()
         wx.PostEvent(gui.mainFrame.MainFrame.getInstance(), GE.FitRenamed(fitID=self.fitID))
         return success
 
     def Undo(self):
         success = self.internalHistory.undoAll()
-        eos.db.commit()
+        Fit.commit()
         wx.PostEvent(gui.mainFrame.MainFrame.getInstance(), GE.FitRenamed(fitID=self.fitID))
         return success

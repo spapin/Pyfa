@@ -1,6 +1,5 @@
 import wx
 
-import eos.db
 import gui.mainFrame
 from gui import globalEvents as GE
 from service.fitOps.calc.commandLink.remove import CalcRemoveCommandLinkCommand
@@ -22,20 +21,14 @@ class GuiRemoveCommandLinksCommand(wx.Command):
             cmd = CalcRemoveCommandLinkCommand(fitID=self.fitID, linkID=linkID)
             results.append(self.internalHistory.submit(cmd))
         success = any(results)
-        eos.db.flush()
         sFit = Fit.getInstance()
-        sFit.recalc(self.fitID)
-        sFit.fill(self.fitID)
-        eos.db.commit()
+        sFit.commitChanges(self.fitID)
         wx.PostEvent(gui.mainFrame.MainFrame.getInstance(), GE.FitChanged(fitIDs=(self.fitID,)))
         return success
 
     def Undo(self):
         success = self.internalHistory.undoAll()
-        eos.db.flush()
         sFit = Fit.getInstance()
-        sFit.recalc(self.fitID)
-        sFit.fill(self.fitID)
-        eos.db.commit()
+        sFit.commitChanges(self.fitID)
         wx.PostEvent(gui.mainFrame.MainFrame.getInstance(), GE.FitChanged(fitIDs=(self.fitID,)))
         return success

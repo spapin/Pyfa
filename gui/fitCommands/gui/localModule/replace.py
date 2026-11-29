@@ -1,6 +1,5 @@
 import wx
 
-import eos.db
 import gui.mainFrame
 from gui import globalEvents as GE
 from service.fitOps.calc.module.localReplace import CalcReplaceLocalModuleCommand
@@ -33,11 +32,7 @@ class GuiReplaceLocalModuleCommand(wx.Command):
         success = any(results)
         Market.getInstance().storeRecentlyUsed(self.itemID)
         sFit = Fit.getInstance()
-        if needRecalc:
-            eos.db.flush()
-            sFit.recalc(self.fitID)
-        self.savedRemovedDummies = sFit.fill(self.fitID)
-        eos.db.commit()
+        self.savedRemovedDummies = sFit.commitChanges(self.fitID, recalc=needRecalc)
         wx.PostEvent(
             gui.mainFrame.MainFrame.getInstance(),
             GE.FitChanged(fitIDs=(self.fitID,), action='modadd', typeID=self.itemID)
@@ -50,10 +45,7 @@ class GuiReplaceLocalModuleCommand(wx.Command):
         fit = sFit.getFit(self.fitID)
         restoreRemovedDummies(fit, self.savedRemovedDummies)
         success = self.internalHistory.undoAll()
-        eos.db.flush()
-        sFit.recalc(self.fitID)
-        sFit.fill(self.fitID)
-        eos.db.commit()
+        sFit.commitChanges(self.fitID)
         wx.PostEvent(
             gui.mainFrame.MainFrame.getInstance(),
             GE.FitChanged(fitIDs=(self.fitID,), action='moddel', typeID=self.itemID)

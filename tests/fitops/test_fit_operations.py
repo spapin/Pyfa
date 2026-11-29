@@ -225,3 +225,19 @@ def test_history_undo_all(rifter):
     assert len(history) == 0
     refresh(rifter)
     assert snapshot(rifter) == before
+
+
+def test_commit_changes_is_the_unit_of_work(rifter):
+    """Fit.commitChanges(): flush + recalc + refill placeholders + commit, as GUI commands use it"""
+    sFit = FitService.getInstance()
+    refresh(rifter)
+    ehpBefore = sum(rifter.ehp.values())
+    pos = position(rifter, 'Damage Control II')
+    cmd = CalcRemoveLocalModulesCommand(rifter.ID, [pos], recalc=False)
+    assert cmd.Do()
+    sFit.commitChanges(rifter.ID)
+    assert sum(rifter.ehp.values()) < ehpBefore, 'stats recalculated'
+    assert not eos.db.saveddata_session.dirty and not eos.db.saveddata_session.new, 'everything committed'
+    cmd.Undo()
+    sFit.commitChanges(rifter.ID)
+    assert sum(rifter.ehp.values()) == pytest.approx(ehpBefore)

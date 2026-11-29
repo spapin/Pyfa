@@ -1,6 +1,5 @@
 import wx
 
-import eos.db
 import gui.mainFrame
 from gui import globalEvents as GE
 from service.fitOps.calc.booster.add import CalcAddBoosterCommand
@@ -28,10 +27,7 @@ class GuiChangeBoosterMetaCommand(wx.Command):
         info.itemID = self.newItemID
         cmd = CalcAddBoosterCommand(fitID=self.fitID, boosterInfo=info)
         success = self.internalHistory.submit(cmd)
-        eos.db.flush()
-        sFit.recalc(self.fitID)
-        sFit.fill(self.fitID)
-        eos.db.commit()
+        sFit.commitChanges(self.fitID)
         self.newPosition = cmd.newPosition
         newBooster = fit.boosters[self.newPosition]
         mainFrame = gui.mainFrame.MainFrame.getInstance()
@@ -44,10 +40,7 @@ class GuiChangeBoosterMetaCommand(wx.Command):
         fit = sFit.getFit(self.fitID)
         oldBooster = fit.boosters[self.newPosition]
         success = self.internalHistory.undoAll()
-        eos.db.flush()
-        sFit.recalc(self.fitID)
-        sFit.fill(self.fitID)
-        eos.db.commit()
+        sFit.commitChanges(self.fitID)
         newBooster = fit.boosters[self.position]
         mainFrame = gui.mainFrame.MainFrame.getInstance()
         wx.PostEvent(mainFrame, GE.FitChanged(fitIDs=(self.fitID,)))

@@ -1,7 +1,6 @@
 import wx
 from service.fit import Fit
 
-import eos.db
 import gui.mainFrame
 from gui import globalEvents as GE
 from service.fitOps import InternalCommandHistory
@@ -30,10 +29,7 @@ class GuiToggleFittingRestrictionsCommand(wx.Command):
             if len(results) > 0:
                 success = any(results)
 
-        eos.db.flush()
-        sFit.recalc(self.fitID)
-        sFit.fill(self.fitID)
-        eos.db.commit()
+        sFit.commitChanges(self.fitID)
         wx.PostEvent(gui.mainFrame.MainFrame.getInstance(), GE.FitChanged(fitIDs=(self.fitID,)))
         return success
 
@@ -42,9 +38,6 @@ class GuiToggleFittingRestrictionsCommand(wx.Command):
         fit = sFit.getFit(self.fitID)
         fit.ignoreRestrictions = not fit.ignoreRestrictions
         success = self.internalHistory.undoAll()
-        eos.db.flush()
-        sFit.recalc(self.fitID)
-        sFit.fill(self.fitID)
-        eos.db.commit()
+        sFit.commitChanges(self.fitID)
         wx.PostEvent(gui.mainFrame.MainFrame.getInstance(), GE.FitChanged(fitIDs=(self.fitID,)))
         return success

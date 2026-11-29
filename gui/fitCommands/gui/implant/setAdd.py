@@ -1,6 +1,5 @@
 import wx
 
-import eos.db
 import gui.mainFrame
 from gui import globalEvents as GE
 from service.fitOps.calc.implant.add import CalcAddImplantCommand
@@ -21,21 +20,15 @@ class GuiAddImplantSetCommand(wx.Command):
         for itemID in self.itemIDs:
             cmd = CalcAddImplantCommand(fitID=self.fitID, implantInfo=ImplantInfo(itemID=itemID))
             results.append(self.internalHistory.submit(cmd))
-        eos.db.flush()
         sFit = Fit.getInstance()
-        sFit.recalc(self.fitID)
-        sFit.fill(self.fitID)
-        eos.db.commit()
+        sFit.commitChanges(self.fitID)
         wx.PostEvent(gui.mainFrame.MainFrame.getInstance(), GE.FitChanged(fitIDs=(self.fitID,)))
         # Some might fail, as we already might have these implants
         return any(results)
 
     def Undo(self):
         success = self.internalHistory.undoAll()
-        eos.db.flush()
         sFit = Fit.getInstance()
-        sFit.recalc(self.fitID)
-        sFit.fill(self.fitID)
-        eos.db.commit()
+        sFit.commitChanges(self.fitID)
         wx.PostEvent(gui.mainFrame.MainFrame.getInstance(), GE.FitChanged(fitIDs=(self.fitID,)))
         return success

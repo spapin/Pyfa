@@ -1,6 +1,5 @@
 import wx
 
-import eos.db
 import gui.mainFrame
 from gui import globalEvents as GE
 from service.fitOps.calc.cargo.add import CalcAddCargoCommand
@@ -129,10 +128,7 @@ class GuiCargoToLocalModuleCommand(wx.Command):
                 self.internalHistory.undoAll()
         else:
             return False
-        eos.db.flush()
-        sFit.recalc(self.fitID)
-        self.savedRemovedDummies = sFit.fill(self.fitID)
-        eos.db.commit()
+        self.savedRemovedDummies = sFit.commitChanges(self.fitID)
         events = []
         if self.removedModItemID is not None:
             events.append(GE.FitChanged(fitIDs=(self.fitID,), action='moddel', typeID=self.removedModItemID))
@@ -149,10 +145,7 @@ class GuiCargoToLocalModuleCommand(wx.Command):
         fit = sFit.getFit(self.fitID)
         restoreRemovedDummies(fit, self.savedRemovedDummies)
         success = self.internalHistory.undoAll()
-        eos.db.flush()
-        sFit.recalc(self.fitID)
-        sFit.fill(self.fitID)
-        eos.db.commit()
+        sFit.commitChanges(self.fitID)
         events = []
         if self.addedModItemID is not None:
             events.append(GE.FitChanged(fitIDs=(self.fitID,), action='moddel', typeID=self.addedModItemID))

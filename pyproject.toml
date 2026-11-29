@@ -147,3 +147,11 @@ ignore_imports = [
     "service.settings -> wx",  # phase 4: locale helpers to GUI
     "service.update -> wx",  # phase 4
 ]
+
+[[tool.importlinter.contracts]]
+id = "gui-commands-no-db"
+name = "GUI commands persist fits through the Fit service, not the DB"
+type = "forbidden"
+source_modules = ["gui.fitCommands"]
+forbidden_modules = ["eos.db"]
+allow_indirect_imports = true

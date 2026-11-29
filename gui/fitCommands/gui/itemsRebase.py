@@ -1,6 +1,5 @@
 import wx
 
-import eos.db
 import gui.mainFrame
 from gui import globalEvents as GE
 from service.fitOps import CargoInfo, InternalCommandHistory
@@ -60,19 +59,13 @@ class GuiRebaseItemsCommand(wx.Command):
                     fitID=self.fitID,
                     cargoInfo=CargoInfo(itemID=self.rebaseMap[cargo.itemID], amount=amount))
                 self.internalHistory.submitBatch(cmdRemove, cmdAdd)
-        eos.db.flush()
-        sFit.recalc(fit)
-        sFit.fill(self.fitID)
-        eos.db.commit()
+        sFit.commitChanges(fit)
         wx.PostEvent(gui.mainFrame.MainFrame.getInstance(), GE.FitChanged(fitIDs=(self.fitID,)))
         return len(self.internalHistory) > 0
 
     def Undo(self):
         sFit = Fit.getInstance()
         success = self.internalHistory.undoAll()
-        eos.db.flush()
-        sFit.recalc(self.fitID)
-        sFit.fill(self.fitID)
-        eos.db.commit()
+        sFit.commitChanges(self.fitID)
         wx.PostEvent(gui.mainFrame.MainFrame.getInstance(), GE.FitChanged(fitIDs=(self.fitID,)))
         return success

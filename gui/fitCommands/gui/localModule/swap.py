@@ -1,10 +1,10 @@
 import wx
 
-import eos.db
 import gui.mainFrame
 from gui import globalEvents as GE
 from service.fitOps.calc.module.localSwap import CalcSwapLocalModuleCommand
 from service.fitOps import InternalCommandHistory
+from service.fit import Fit
 
 
 class GuiSwapLocalModulesCommand(wx.Command):
@@ -21,12 +21,12 @@ class GuiSwapLocalModulesCommand(wx.Command):
             return False
         cmd = CalcSwapLocalModuleCommand(fitID=self.fitID, position1=self.position1, position2=self.position2)
         success = self.internalHistory.submit(cmd)
-        eos.db.commit()
+        Fit.commit()
         wx.PostEvent(gui.mainFrame.MainFrame.getInstance(), GE.FitChanged(fitIDs=(self.fitID,)))
         return success
 
     def Undo(self):
         success = self.internalHistory.undoAll()
-        eos.db.commit()
+        Fit.commit()
         wx.PostEvent(gui.mainFrame.MainFrame.getInstance(), GE.FitChanged(fitIDs=(self.fitID,)))
         return success

@@ -153,9 +153,11 @@ Import order matters: anything importing `eos.db` before `config.defPaths()` bin
     They call `sFit.recalc` only when needed and expose `needsGuiRecalc`. Usable without wx (import/export).
   - `gui/fitCommands/gui/**` — `Gui*Command(wx.Command)`: user-level action composed of calc commands via
     `InternalCommandHistory` (= `service.fitOps.CommandHistory`: `submit`, `submitBatch` with rollback,
-    `undoAll`), then `eos.db.flush()` → `sFit.recalc` → `sFit.fill` → `eos.db.commit()` →
-    `wx.PostEvent(mainFrame, GE.FitChanged(fitIDs=…))`. Calling `Undo()` of a calc command directly needs the
-    same `eos.db.flush()` before recalculating (module `.owner` is only set on flush).
+    `undoAll`), then the unit of work `sFit.commitChanges(fitID, recalc=…, fill=…)` (flush → recalc → fill →
+    commit; returns placeholders removed by fill, kept for `restoreRemovedDummies` on Undo) or `Fit.commit()`
+    for edits without stat impact, then `wx.PostEvent(mainFrame, GE.FitChanged(fitIDs=…))`. GUI commands never
+    touch `eos.db` (import contract). Calling `Undo()` of a calc command directly also needs a flush before
+    recalculating (module `.owner` is only set on flush) — `commitChanges` does that.
   - Submit from GUI: `self.mainFrame.command.Submit(cmd.GuiXxxCommand(fitID, …))` (per-fit `wx.CommandProcessor`).
   - `service/fitOps/info.py` (re-exported by `service.fitOps`; old path `gui/fitCommands/helpers.py` is a
     shim): `ModuleInfo`, `DroneInfo`, `FighterInfo`, `ImplantInfo`, … snapshot/restore value objects

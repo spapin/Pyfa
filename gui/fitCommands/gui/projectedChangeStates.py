@@ -1,6 +1,5 @@
 import wx
 
-import eos.db
 import gui.mainFrame
 from eos.const import FittingModuleState
 from eos.saveddata.drone import Drone as EosDrone
@@ -89,20 +88,13 @@ class GuiChangeProjectedItemStatesCommand(wx.Command):
             needRecalc = cmd.needsGuiRecalc
         success = any(results)
         sFit = Fit.getInstance()
-        if needRecalc:
-            eos.db.flush()
-            sFit.recalc(self.fitID)
-        sFit.fill(self.fitID)
-        eos.db.commit()
+        sFit.commitChanges(self.fitID, recalc=needRecalc)
         wx.PostEvent(gui.mainFrame.MainFrame.getInstance(), GE.FitChanged(fitIDs=(self.fitID,)))
         return success
 
     def Undo(self):
         success = self.internalHistory.undoAll()
-        eos.db.flush()
         sFit = Fit.getInstance()
-        sFit.recalc(self.fitID)
-        sFit.fill(self.fitID)
-        eos.db.commit()
+        sFit.commitChanges(self.fitID)
         wx.PostEvent(gui.mainFrame.MainFrame.getInstance(), GE.FitChanged(fitIDs=(self.fitID,)))
         return success

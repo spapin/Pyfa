@@ -40,20 +40,6 @@ from service.settings import SettingsProvider
 pyfalog = Logger(__name__)
 
 
-class DeferRecalc:
-    def __init__(self, fitID):
-        self.fitID = fitID
-        self.sFit = Fit.getInstance()
-
-    def __enter__(self):
-        self._recalc = self.sFit.recalc
-        self.sFit.recalc = lambda x: pyfalog.debug('Deferred Recalc')
-
-    def __exit__(self, *args):
-        self.sFit.recalc = self._recalc
-        self.sFit.recalc(self.fitID)
-
-
 class Fit:
     instance = None
     processors = {}
@@ -545,3 +531,24 @@ class Fit:
         if isinstance(fit, int):
             fit = self.getFit(fit)
         return fit.fill()
+
+    def commitChanges(self, fit, recalc=True, fill=True):
+        """
+        Finish an edit of a fit (the unit of work GUI commands end Do / Undo with): write pending changes, bring
+        calculated stats up to date, refill empty slot placeholders, commit.
+
+        fit: fit or its ID. Returns what fill() returns, i.e. placeholders it removed (to put back with
+        service.fitOps.restoreRemovedDummies when undoing), or None when not filling.
+        """
+        if recalc:
+            # Module -> fit relationship (.owner), which recalculation relies on, is only set by SQLAlchemy on flush
+            eos.db.flush()
+            self.recalc(fit)
+        removedDummies = self.fill(fit) if fill else None
+        eos.db.commit()
+        return removedDummies
+
+    @staticmethod
+    def commit():
+        """Persist edits which don't affect calculated stats (renames, notes, cargo amounts...)"""
+        eos.db.commit()

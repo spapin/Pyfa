@@ -1,6 +1,5 @@
 import wx
 
-import eos.db
 import gui.mainFrame
 from gui import globalEvents as GE
 from service.fitOps.calc.module.localReplace import CalcReplaceLocalModuleCommand
@@ -45,11 +44,7 @@ class GuiChangeLocalModuleMetasCommand(wx.Command):
                 self.replacedItemIDs.add(module.itemID)
                 lastSuccessfulCmd = cmd
         success = any(results)
-        if lastSuccessfulCmd is not None and lastSuccessfulCmd.needsGuiRecalc:
-            eos.db.flush()
-            sFit.recalc(self.fitID)
-        self.savedRemovedDummies = sFit.fill(self.fitID)
-        eos.db.commit()
+        self.savedRemovedDummies = sFit.commitChanges(self.fitID, recalc=lastSuccessfulCmd is not None and lastSuccessfulCmd.needsGuiRecalc)
         newModMap = self._getPositionMap(fit)
         events = []
         if success and self.replacedItemIDs:
@@ -76,10 +71,7 @@ class GuiChangeLocalModuleMetasCommand(wx.Command):
             oldModMap[position] = fit.modules[position]
         restoreRemovedDummies(fit, self.savedRemovedDummies)
         success = self.internalHistory.undoAll()
-        eos.db.flush()
-        sFit.recalc(self.fitID)
-        sFit.fill(self.fitID)
-        eos.db.commit()
+        sFit.commitChanges(self.fitID)
         newModMap = self._getPositionMap(fit)
         events = []
         if success:

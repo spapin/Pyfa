@@ -1,6 +1,5 @@
 import wx
 
-import eos.db
 import gui.mainFrame
 from gui import globalEvents as GE
 from service.fitOps.calc.implant.add import CalcAddImplantCommand
@@ -28,10 +27,7 @@ class GuiChangeImplantMetaCommand(wx.Command):
         info.itemID = self.newItemID
         cmd = CalcAddImplantCommand(fitID=self.fitID, implantInfo=info)
         success = self.internalHistory.submit(cmd)
-        eos.db.flush()
-        sFit.recalc(self.fitID)
-        sFit.fill(self.fitID)
-        eos.db.commit()
+        sFit.commitChanges(self.fitID)
         self.newPosition = cmd.newPosition
         newImplant = fit.implants[self.newPosition]
         mainFrame = gui.mainFrame.MainFrame.getInstance()
@@ -44,11 +40,8 @@ class GuiChangeImplantMetaCommand(wx.Command):
         fit = sFit.getFit(self.fitID)
         oldImplant = fit.implants[self.newPosition]
         success = self.internalHistory.undoAll()
-        eos.db.flush()
         sFit = Fit.getInstance()
-        sFit.recalc(self.fitID)
-        sFit.fill(self.fitID)
-        eos.db.commit()
+        sFit.commitChanges(self.fitID)
         newImplant = fit.implants[self.position]
         mainFrame = gui.mainFrame.MainFrame.getInstance()
         wx.PostEvent(mainFrame, GE.FitChanged(fitIDs=(self.fitID,)))

@@ -1,7 +1,6 @@
 import wx
 from service.fit import Fit
 
-import eos.db
 import gui.mainFrame
 from gui import globalEvents as GE
 from service.fitOps import InternalCommandHistory
@@ -19,18 +18,14 @@ class GuiChangeFitSystemSecurityCommand(wx.Command):
     def Do(self):
         cmd = CalcChangeFitSystemSecurityCommand(fitID=self.fitID, secStatus=self.secStatus)
         success = self.internalHistory.submit(cmd)
-        eos.db.flush()
         sFit = Fit.getInstance()
-        sFit.recalc(self.fitID)
-        eos.db.commit()
+        sFit.commitChanges(self.fitID, fill=False)
         wx.PostEvent(gui.mainFrame.MainFrame.getInstance(), GE.FitChanged(fitIDs=(self.fitID,)))
         return success
 
     def Undo(self):
         success = self.internalHistory.undoAll()
-        eos.db.flush()
         sFit = Fit.getInstance()
-        sFit.recalc(self.fitID)
-        eos.db.commit()
+        sFit.commitChanges(self.fitID, fill=False)
         wx.PostEvent(gui.mainFrame.MainFrame.getInstance(), GE.FitChanged(fitIDs=(self.fitID,)))
         return success

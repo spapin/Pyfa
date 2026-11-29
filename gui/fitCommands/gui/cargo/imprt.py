@@ -1,10 +1,10 @@
 import wx
 
-import eos.db
 import gui.mainFrame
 from gui import globalEvents as GE
 from service.fitOps.calc.cargo.add import CalcAddCargoCommand
 from service.fitOps import CargoInfo, InternalCommandHistory
+from service.fit import Fit
 
 
 class GuiImportCargosCommand(wx.Command):
@@ -25,12 +25,12 @@ class GuiImportCargosCommand(wx.Command):
             cmd = CalcAddCargoCommand(fitID=self.fitID, cargoInfo=CargoInfo(itemID=itemID, amount=amount))
             results.append(self.internalHistory.submit(cmd))
         success = any(results)
-        eos.db.commit()
+        Fit.commit()
         wx.PostEvent(gui.mainFrame.MainFrame.getInstance(), GE.FitChanged(fitIDs=(self.fitID,)))
         return success
 
     def Undo(self):
         success = self.internalHistory.undoAll()
-        eos.db.commit()
+        Fit.commit()
         wx.PostEvent(gui.mainFrame.MainFrame.getInstance(), GE.FitChanged(fitIDs=(self.fitID,)))
         return success
